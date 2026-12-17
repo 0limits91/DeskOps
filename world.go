@@ -146,6 +146,7 @@ const (
 	fidShiver // trema dal freddo
 	fidShh    // dito sulle labbra
 	fidEars   // si tappa le orecchie
+	fidPetCat // si accovaccia ad accarezzare il gatto
 )
 
 // carichi portati camminando

@@ -287,9 +287,6 @@ func (g *Game) drawPet(screen *ebiten.Image) {
 	f := float64(p.Frame)
 	fx, fy := p.Feet()
 	d := drawer{dst: screen, fx: fx, fy: fy, s: s, m: math.Copysign(1, p.Face)} // girata netta: scalare per Face lo schiacciava a metà giro
-	if math.Abs(d.m) < 0.15 { // mentre si gira non diventa mai una linea
-		d.m = math.Copysign(0.15, d.m)
-	}
 	breath := math.Sin(f*0.05) * 0.5
 	moving := p.Speed > 0.25*s
 	var ps pose
@@ -542,6 +539,9 @@ func (g *Game) drawPet(screen *ebiten.Image) {
 			d.fx += math.Sin(f*2.3) * 0.5 * s
 		case fidShh: // dito sulle labbra
 			ps.rh = pt2{5.5, -46.5}
+		case fidPetCat: // accovacciato, la mano che passa sulla schiena del gatto
+			ps.hip, ps.lf, ps.rf, ps.knee = pt2{-2, -15}, pt2{-7, 0}, pt2{5, 0}, kneeFwd
+			ps.rh, ps.lh, ps.lean, ps.mood = pt2{11 + 3*math.Sin(f*0.12), -12}, pt2{1, -16}, 3, 1
 		case fidEars: // si tappa le orecchie
 			ps.lh, ps.rh, ps.mood = pt2{-3.5, -51}, pt2{6.5, -51}, -1
 		}

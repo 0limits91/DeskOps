@@ -6,18 +6,26 @@ import (
 )
 
 // cat: il gatto dell'ufficio. Sta vicino al DevOps: gironzola, si siede, dorme accanto a lui,
-// gli sale sul portatile; quando lui cambia superficie lo raggiunge con un salto.
+// gli sale sul portatile; quando lui cambia superficie lo raggiunge seguendo la strada:
+// trotterella fino al bordo o sotto la finestra, si accuccia e salta (anche a tappe).
 type cat struct {
 	X, Y, Dir   float64
 	st          int
 	timer       int
 	frame       int
 	jx, jy      float64 // partenza del salto
-	tx          float64 // arrivo del salto (x relativa al DevOps)
+	tx, ty      float64 // arrivo del salto
+	jh          float64 // altezza dell'arco sopra la retta
+	dest        uintptr // superficie d'arrivo del salto
+	lx          float64 // punto da cui salta (mentre ci trotterella)
 	jt, jdur    int
 	on          uintptr // superficie su cui sta (come Pet.On)
 	visible     bool
 	onLaptopSay bool
+	begSay      bool
+	word        string // verso scritto accanto al gatto ("Miao?", "Prrr...")
+	wordT       int
+	replyAt     int // frame in cui lui risponde al gatto che chiede il panino
 }
 
 const (
@@ -26,48 +34,154 @@ const (
 	catSleep
 	catJump
 	catLaptop
+	catTrot   // corre verso il punto da cui saltare (o verso di lui se è lontano)
+	catCrouch // si accuccia prima del salto
+	catLand   // ammortizza l'atterraggio
+	catRub    // si struscia sulle sue gambe
+	catPurr   // si fa accarezzare e fa le fusa
+	catBeg    // seduto davanti a lui, chiede un pezzetto del panino
 )
+
+// surf: una superficie su cui si cammina (il pavimento ha id 0 e copre tutto lo schermo).
+type surf struct {
+	id      uintptr
+	L, R, Y float64
+}
+
+func (c *cat) surface(w *World, id uintptr, x float64) (surf, bool) {
+	if id == 0 {
+		y, _, _ := w.floor(x)
+		return surf{0, 0, w.W, y}, true
+	}
+	r, _, ok := w.find(id)
+	return surf{id, r.L, r.R, r.T}, ok
+}
+
+// catMaxUp: salto più alto che fa da fermo (in unità di scala).
+const catMaxUp = 170
+
+// plan: prossimo salto verso la superficie dove sta lui. Restituisce il punto di stacco su A,
+// l'arrivo (superficie e x) e false se non c'è un salto da fare.
+func (c *cat) plan(w *World, a, t surf, tgtX float64) (lx float64, d surf, landX float64) {
+	s := w.S
+	d = t
+	if a.Y-t.Y > catMaxUp*s { // troppo alto: una finestra intermedia raggiungibile, la più alta che non supera la meta
+		best, found := surf{}, false
+		for i, r := range w.Wins {
+			if r.Occluder || r.ID == a.id || r.T >= a.Y-10*s || a.Y-r.T > catMaxUp*s || r.T < t.Y || w.covered(i, (r.L+r.R)/2, r.T-2) {
+				continue
+			}
+			cand := surf{r.ID, r.L, r.R, r.T}
+			if !found || cand.Y < best.Y || (cand.Y == best.Y && math.Abs((cand.L+cand.R)/2-tgtX) < math.Abs((best.L+best.R)/2-tgtX)) {
+				best, found = cand, true
+			}
+		}
+		if found {
+			d = best
+		}
+	}
+	lo, hi := math.Max(a.L, d.L), math.Min(a.R, d.R)
+	switch {
+	case d.Y > a.Y+2*s: // giù: scende dal bordo di A più vicino alla meta
+		if tgtX < (a.L+a.R)/2 {
+			lx, landX = a.L+5*s, a.L-26*s
+		} else {
+			lx, landX = a.R-5*s, a.R+26*s
+		}
+		if d.id != 0 && (landX < d.L+8*s || landX > d.R-8*s) { // finestra sotto: atterra dentro
+			landX = clamp(landX, d.L+8*s, d.R-8*s)
+		}
+	case hi-lo > 24*s: // su, con le superfici una sopra l'altra: salta quasi in verticale
+		landX = clamp(c.X, lo+10*s, hi-10*s)
+		dir := math.Copysign(1, tgtX-landX)
+		lx = clamp(landX-dir*20*s, a.L+4*s, a.R-4*s)
+	case d.R <= a.L+24*s: // la meta è a sinistra
+		lx, landX = a.L+5*s, d.R-12*s
+	default:
+		lx, landX = a.R-5*s, d.L+12*s
+	}
+	lx = clamp(lx, a.L+2*s, a.R-2*s)
+	return lx, d, landX
+}
+
+// jump parte verso (tx, d.Y) con un arco da gatto: un balzo che supera il punto più alto e poi scende.
+func (c *cat) jump(w *World, d surf, tx float64) {
+	s := w.S
+	ty := d.Y
+	if d.id == 0 {
+		ty, _, _ = w.floor(tx)
+	}
+	c.st, c.jx, c.jy, c.tx, c.ty, c.dest, c.jt = catJump, c.X, c.Y, tx, ty, d.id, 0
+	up := c.jy - ty
+	if up > 0 {
+		c.jh = 18*s + up*0.62 // sale: l'apice resta un po' sopra il bordo d'arrivo
+	} else {
+		c.jh = 14*s - up*0.22 // scende: piccolo balzo e poi giù
+	}
+	dist := math.Hypot(tx-c.X, ty-c.Y)
+	c.jdur = int(clamp(math.Sqrt(dist/s)*3.2, 16, 48))
+	c.Dir = math.Copysign(1, tx-c.X)
+	if tx == c.X {
+		c.Dir = 1
+	}
+}
 
 func (c *cat) update(w *World, p *Pet) {
 	s := w.S
 	c.frame++
-	if p.Away || p.St == dragged || p.St == falling || p.St == parachute || p.St == rocketing || p.St == roping || p.St == laddering || p.St == climbing {
-		if c.st != catJump {
-			c.st = catSit // lo aspetta dove si trova
-		}
-		if p.Away {
-			c.visible = false
-		}
+	if p.Away {
+		c.visible = false
 		return
 	}
 	if !c.visible { // compare entrando accanto a lui
+		if p.St != walking && p.St != idle {
+			return
+		}
 		c.visible, c.X, c.Y, c.on, c.st = true, p.X-30*s, p.Y, p.On, catWalk
-	}
-	_, l, r := w.floor(p.X)
-	if p.On != 0 {
-		if rr, _, ok := w.find(p.On); ok {
-			l, r = rr.L, rr.R
-		}
-	}
-	if c.st != catJump && (c.on != p.On || math.Abs(c.Y-p.Y) > 2*s || math.Abs(c.X-p.X) > 400*s) {
-		// lui è su un'altra superficie: salto per raggiungerlo
-		c.st, c.jx, c.jy, c.jt = catJump, c.X, c.Y, 0
-		c.tx = -25 * s
-		if p.X+c.tx < l {
-			c.tx = 25 * s
-		}
-		c.jdur = int(clamp(math.Hypot(p.X+c.tx-c.X, p.Y-c.Y)/(4*s), 25, 70))
-		c.Dir = math.Copysign(1, p.X+c.tx-c.X)
 	}
 	switch c.st {
 	case catJump:
 		c.jt++
 		k := float64(c.jt) / float64(c.jdur)
-		tx, ty := p.X+c.tx, p.Y
-		c.X = c.jx + (tx-c.jx)*k
-		c.Y = c.jy + (ty-c.jy)*k - math.Sin(math.Pi*k)*(40*s+0.3*math.Abs(ty-c.jy))
+		c.X = c.jx + (c.tx-c.jx)*k
+		c.Y = c.jy + (c.ty-c.jy)*k - 4*c.jh*k*(1-k)
 		if c.jt >= c.jdur {
-			c.X, c.Y, c.on, c.st, c.timer = tx, ty, p.On, catSit, 60
+			c.X, c.Y, c.on, c.st, c.timer = c.tx, c.ty, c.dest, catLand, 7
+		}
+		return
+	case catCrouch:
+		if c.timer--; c.timer <= 0 {
+			a, _ := c.surface(w, c.on, c.X)
+			t, _ := c.surface(w, p.On, p.X)
+			_, d, landX := c.plan(w, a, t, p.X)
+			c.jump(w, d, landX)
+		}
+		return
+	case catLand:
+		if c.timer--; c.timer <= 0 {
+			c.st, c.timer = catWalk, 0
+		}
+		return
+	case catPurr: // resta lì finché lui lo accarezza
+		c.Y, c.Dir = p.Y, math.Copysign(1, p.X-c.X)
+		if c.timer--; c.timer <= 0 || p.Fidget != fidPetCat || p.FidT <= 0 {
+			c.st, c.timer = catSit, 200
+		}
+		return
+	case catBeg:
+		c.Dir = math.Copysign(1, p.X-c.X)
+		if c.timer--; c.timer <= 0 || !(p.St == idle && p.Act == actLunch) {
+			c.st, c.timer = catSit, 120
+		}
+		return
+	case catRub: // passa avanti e indietro tra le sue gambe con la coda alta
+		if c.timer--; c.timer <= 0 || p.St != idle || c.on != p.On {
+			c.st, c.timer = catSit, 180
+			return
+		}
+		c.X += c.Dir * 0.9 * s
+		if math.Abs(c.X-p.X) > 11*s {
+			c.Dir = math.Copysign(1, p.X-c.X)
 		}
 		return
 	case catLaptop: // seduto sul portatile: resta finché lui lavora
@@ -78,14 +192,69 @@ func (c *cat) update(w *World, p *Pet) {
 		c.timer--
 		return
 	}
-	c.Y = p.Y
+
+	a, ok := c.surface(w, c.on, c.X)
+	if !ok || (c.on != 0 && (c.X < a.L-2*s || c.X > a.R+2*s)) { // la finestra è sparita o spostata: giù sul pavimento
+		c.jump(w, surf{0, 0, w.W, 0}, c.X)
+		return
+	}
+	c.Y = a.Y
+	busy := p.St != walking && p.St != idle // si sta arrampicando, vola, cade...: lo aspetta
+	if !busy && c.on != p.On {
+		t, ok := c.surface(w, p.On, p.X)
+		if ok {
+			lx, _, _ := c.plan(w, a, t, p.X)
+			c.lx = lx
+			if math.Abs(c.X-lx) < 2.5*s {
+				c.st, c.timer, c.X = catCrouch, 9, lx
+				c.Dir = math.Copysign(1, p.X-c.X)
+				return
+			}
+			c.st, c.Dir = catTrot, math.Copysign(1, lx-c.X)
+			c.X += c.Dir * math.Min(2.4*s, math.Abs(lx-c.X))
+			return
+		}
+	}
+	if c.st == catTrot { // stessa superficie: arrivato vicino a lui torna a passeggiare
+		if math.Abs(c.X-p.X) < 45*s || busy {
+			c.st, c.timer = catSit, 60
+		} else {
+			c.Dir = math.Copysign(1, p.X-c.X)
+			c.X += c.Dir * 2.4 * s
+			return
+		}
+	}
+	if !busy && math.Abs(c.X-p.X) > 220*s { // rimasto indietro: lo rincorre
+		c.st = catTrot
+		return
+	}
+	if p.St == walking && p.Speed > 0.3*s { // gli va dietro, al suo passo
+		tx := p.X - p.Dir*28*s
+		if gap := tx - c.X; math.Abs(gap) > 6*s {
+			c.st, c.Dir = catWalk, math.Copysign(1, gap)
+			c.X += c.Dir * math.Min(math.Abs(gap), math.Max(0.7*s, p.Speed*(0.8+math.Abs(gap)/(60*s))))
+			c.timer = 30
+		} else if c.st == catWalk {
+			c.Dir = p.Dir
+			c.X += p.Dir * p.Speed
+		}
+		return
+	}
+	if p.St == idle && p.Act == actLunch && math.Abs(c.X-p.X) < 120*s && c.st != catBeg && c.timer < 200 {
+		c.st, c.timer, c.X = catBeg, 60*20, p.X+p.Dir*18*s
+		c.begSay = true
+		return
+	}
+	l, r := a.L, a.R
 	if c.timer--; c.timer <= 0 {
 		switch n := int(c.frame*7919) % 10; {
-		case p.St == idle && p.Act == actLaptop && n < 2 && math.Abs(c.X-p.X) < 80*s:
+		case p.St == idle && p.Act == actLaptop && n < 2 && math.Abs(c.X-p.X) < 80*s && c.on == p.On:
 			c.st, c.timer, c.onLaptopSay = catLaptop, 360, true
+		case p.St == idle && !sittingAct(p.Act) && n < 3 && math.Abs(c.X-p.X) < 90*s:
+			c.st, c.timer, c.X = catRub, 240, clamp(c.X, p.X-10*s, p.X+10*s)
 		case p.St == idle && (p.Act == actSleep || p.Act == actHammock || p.Act == actEdge) || n < 3:
 			c.st, c.timer = catSleep, 600
-		case n < 6:
+		case n < 6 || busy:
 			c.st, c.timer = catSit, 240
 		default:
 			c.st, c.timer = catWalk, 200
@@ -111,6 +280,11 @@ func (g *Game) paintCat(d drawer) {
 	fur := color.RGBA{0xE0, 0x8A, 0x3C, 0xff}
 	furD := color.RGBA{0xB8, 0x66, 0x24, 0xff}
 	f := float64(c.frame)
+	if c.wordT > 0 {
+		c.wordT--
+		x, y := d.pt(-6, -30)
+		g.uiText(d.dst, c.word, float64(x), float64(y), 10, color.NRGBA{0x8A, 0x4B, 0x1E, uint8(math.Min(255, float64(c.wordT)*6))})
+	}
 	switch c.st {
 	case catSleep: // acciambellato
 		two(d, func(d drawer) {
@@ -126,20 +300,41 @@ func (g *Game) paintCat(d drawer) {
 		}
 		return
 	}
-	walk := c.st == catWalk || c.st == catJump
+	sit := c.st == catSit || c.st == catPurr || c.st == catBeg
+	walk := c.st == catWalk || c.st == catTrot || c.st == catRub
+	squat := c.st == catCrouch || c.st == catLand
+	if squat { // accucciato: corpo più basso, zampe piegate
+		d.fy += 2.2 * d.s
+	}
+	speed := 0.35
+	if c.st == catTrot {
+		speed = 0.6
+	}
 	legs := []float64{-5, -3, 3.5, 5.5}
 	for i, x := range legs {
 		dy := 0.0
 		if walk {
-			dy = math.Max(0, math.Sin(f*0.35+float64(i)*math.Pi/2)) * 1.6
+			dy = math.Max(0, math.Sin(f*speed+float64(i)*math.Pi/2)) * 1.6
 		}
-		if c.st == catSit && i < 2 {
+		if sit && i < 2 {
 			continue // seduto: zampe posteriori nascoste sotto il corpo
 		}
-		two(d, func(d drawer) { d.poly(1.5, fur, pt2{x, -5}, pt2{x, -dy}) })
+		end := pt2{x, -dy}
+		switch {
+		case squat:
+			end = pt2{x, -2.2}
+		case c.st == catJump && i < 2: // in volo: zampe dietro distese all'indietro, davanti in avanti
+			end = pt2{x - 4, -2.5}
+		case c.st == catJump:
+			end = pt2{x + 4, -3}
+		}
+		two(d, func(d drawer) { d.poly(1.5, fur, pt2{x, -5}, end) })
 	}
 	tail := math.Sin(f * 0.08)
-	if c.st == catSit {
+	if c.st == catRub || c.st == catPurr { // coda dritta e felice
+		tail = -3 + 0.6*math.Sin(f*0.2)
+	}
+	if sit {
 		two(d, func(d drawer) {
 			d.circle(-1.5, -5, 4.6, fur) // corpo seduto
 			d.poly(1.6, fur, pt2{-5, -2}, pt2{-8, -1}, pt2{-9, -4 + tail})
@@ -151,7 +346,10 @@ func (g *Game) paintCat(d drawer) {
 		})
 	}
 	hx, hy := 6.5, -11.0
-	if c.st == catSit {
+	switch {
+	case c.st == catBeg: // testa alta verso di lui
+		hx, hy = 2.5, -14.5
+	case sit:
 		hx, hy = 1.5, -12.5
 	}
 	two(d, func(d drawer) {
@@ -163,4 +361,36 @@ func (g *Game) paintCat(d drawer) {
 	d.poly(0.7, furD, pt2{0, -9.3}, pt2{0.6, -6.8})
 	d.circle(hx+1.6, hy-0.4, 0.55, outline)
 	d.circle(hx+3.4, hy+0.6, 0.45, color.RGBA{0xE8, 0x8A, 0x9A, 0xff})
+}
+
+// catPlay: lui e il gatto si cercano: carezze con le fusa, e a pranzo il gatto chiede un pezzetto.
+func (g *Game) catPlay() {
+	p, c, s := g.pet, &g.cat, g.world.S
+	if !c.visible {
+		return
+	}
+	if c.begSay {
+		c.begSay = false
+		c.word, c.wordT, c.replyAt = "Miao?", 120, c.frame+60*4
+	}
+	if c.replyAt > 0 && c.frame >= c.replyAt {
+		c.replyAt = 0
+		if c.st == catBeg {
+			g.say(p, pick(p, "Va bene, un pezzetto di salame. Solo uno!", "Quegli occhioni... tieni.", "Non dire niente al veterinario."), 160)
+			c.word, c.wordT = "Gnam!", 90
+		}
+	}
+	near := c.on == p.On && math.Abs(c.X-p.X) < 60*s && (c.st == catSit || c.st == catRub || c.st == catWalk)
+	if near && p.St == idle && !sittingAct(p.Act) || near && p.St == walking && p.Speed < 0.3*s {
+		if g.ready("petcat", 60*60*3) && p.rng.Intn(4) == 0 && p.StartFidget(fidPetCat, 200) {
+			p.Speed = 0
+			c.st, c.timer, c.X = catPurr, 200, p.X+p.Dir*16*s
+			g.say(p, pick(p, "Chi è il micio più bello dell'ufficio?", "Ciao palla di pelo.", "Tu sì che non hai ticket aperti."), 150)
+			c.word, c.wordT = "Prrr...", 180
+		}
+	}
+	if c.st == catPurr && g.tick%25 == 0 { // cuoricini
+		g.parts = append(g.parts, particle{x: c.X + (p.rng.Float64()-0.5)*8*s, y: c.Y - 16*s, vx: (p.rng.Float64() - 0.5) * 0.3 * s, vy: -0.5 * s,
+			life: 60, r0: 2 * s, r1: 1.2 * s, c: color.RGBA{0xE8, 0x5D, 0x8A, 0xff}})
+	}
 }

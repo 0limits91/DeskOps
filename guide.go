@@ -74,7 +74,9 @@ var guideSections = []struct {
 		"Pensieri e fumetti",
 	}},
 	{"Il suo mondo", []string{
-		"Il gatto: lo segue, dorme, sale sul portatile",
+		"Il gatto: gli cammina dietro, lo raggiunge",
+		"   saltando tra le finestre, gli si struscia,",
+		"   fa le fusa se lo accarezza, chiede il panino",
 		"Colleghi: il PM, il tester, il sistemista",
 		"   che inciampa nel cavo, il collega",
 		"Arriva col caffè e va a casa all'ora scelta",

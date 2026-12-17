@@ -110,6 +110,7 @@ func (g *Game) aliveTick() {
 		a.cat.onLaptopSay = false
 		g.say(p, "Ehi, micio! Sto facendo un deploy!", 160)
 	}
+	g.catPlay()
 
 	// spinge la finestra
 	if p.St == idle && p.Act == actPush && g.world.Push && p.Frame%2 == 0 {

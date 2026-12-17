@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func run(p *Pet, w *World, n int) {
 	for i := 0; i < n; i++ {
@@ -362,5 +365,65 @@ func TestAlRackNonSiGira(t *testing.T) {
 	p.Update(w)
 	if p.Dir != 1 || p.Face != 1 {
 		t.Fatalf("si è girato col rack: dir %v face %v", p.Dir, p.Face)
+	}
+}
+
+func TestGattoSegueLaStradaATappe(t *testing.T) {
+	// lui è su una finestra alta 450 px sopra il pavimento: il gatto deve salire a tappe, senza teletrasporti
+	w := &World{W: 1200, Floor: 900, S: 1, Wins: []Rect{
+		{ID: 1, L: 100, T: 450, R: 400, B: 560},
+		{ID: 2, L: 350, T: 600, R: 700, B: 700},
+		{ID: 3, L: 650, T: 750, R: 1000, B: 850},
+	}}
+	p := NewPet(200, 1)
+	p.X, p.Y, p.On, p.St, p.Act, p.Timer = 200, 450, 1, idle, actLook, 1<<30
+	c := cat{visible: true, X: 1100, Y: 900, st: catWalk}
+	seen := map[uintptr]bool{}
+	maxStep := 0.0
+	for i := 0; i < 3000 && !(c.on == 1 && c.st != catJump); i++ {
+		px, py := c.X, c.Y
+		c.update(w, p)
+		maxStep = math.Max(maxStep, math.Hypot(c.X-px, c.Y-py))
+		seen[c.on] = true
+	}
+	if c.on != 1 || c.Y != 450 {
+		t.Fatalf("non è arrivato da lui: on=%d Y=%v st=%d", c.on, c.Y, c.st)
+	}
+	if !seen[3] || !seen[2] {
+		t.Fatalf("doveva passare dalle finestre intermedie: %v", seen)
+	}
+	if maxStep > 25 {
+		t.Fatalf("spostamento troppo brusco in un frame: %.1f px", maxStep)
+	}
+}
+
+func TestGattoScendeDalBordo(t *testing.T) {
+	w := &World{W: 1000, Floor: 900, S: 1, Wins: []Rect{{ID: 1, L: 300, T: 400, R: 600, B: 800}}}
+	p := NewPet(100, 1)
+	p.X, p.Y, p.St, p.Act, p.Timer = 100, 900, idle, actLook, 1<<30
+	c := cat{visible: true, X: 450, Y: 400, on: 1, st: catWalk}
+	jumpedFrom := 0.0
+	for i := 0; i < 2000 && c.on != 0; i++ {
+		if c.st == catCrouch {
+			jumpedFrom = c.X
+		}
+		c.update(w, p)
+	}
+	if c.on != 0 || jumpedFrom > 320 {
+		t.Fatalf("doveva scendere dal bordo sinistro della finestra: on=%d stacco=%v", c.on, jumpedFrom)
+	}
+}
+
+func TestGattoGliVaDietro(t *testing.T) {
+	w := &World{W: 3000, Floor: 900, S: 1}
+	p := NewPet(500, 1)
+	p.X, p.Y, p.St, p.Dir, p.Face, p.Speed = 500, 900, walking, 1, 1, 1.2
+	c := cat{visible: true, X: 380, Y: 900, st: catWalk}
+	for i := 0; i < 400; i++ {
+		p.X += p.Speed
+		c.update(w, p)
+	}
+	if d := p.X - c.X; d < 15 || d > 45 {
+		t.Fatalf("doveva camminargli dietro a circa 28 px: distanza %.1f st=%d", d, c.st)
 	}
 }
