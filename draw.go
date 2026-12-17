@@ -286,7 +286,7 @@ func (g *Game) drawPet(screen *ebiten.Image) {
 	p, s := g.cur, g.world.S
 	f := float64(p.Frame)
 	fx, fy := p.Feet()
-	d := drawer{dst: screen, fx: fx, fy: fy, s: s, m: p.Face}
+	d := drawer{dst: screen, fx: fx, fy: fy, s: s, m: math.Copysign(1, p.Face)} // girata netta: scalare per Face lo schiacciava a metà giro
 	if math.Abs(d.m) < 0.15 { // mentre si gira non diventa mai una linea
 		d.m = math.Copysign(0.15, d.m)
 	}
