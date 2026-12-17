@@ -38,6 +38,9 @@ type form struct {
 	s                 settings
 	lat, lon, svc, bd string
 	name, repo        string
+	title             string
+	memo              bool // modulo del promemoria invece delle impostazioni
+	memoText, memoAt  string
 	cols              [2][]formRow
 	focus             *string
 	err               string
@@ -52,7 +55,7 @@ func fmtCoord(v *float64) string {
 }
 
 func newForm(s settings) *form {
-	f := &form{s: s, lat: fmtCoord(s.Lat), lon: fmtCoord(s.Lon), svc: strings.Join(s.Services, ", "),
+	f := &form{title: "Impostazioni", s: s, lat: fmtCoord(s.Lat), lon: fmtCoord(s.Lon), svc: strings.Join(s.Services, ", "),
 		bd: s.Birthday, name: s.Name, repo: s.UpdateRepo}
 	l := &f.s.Look
 	f.cols[0] = []formRow{
@@ -85,6 +88,18 @@ func newForm(s settings) *form {
 		{label: "Gatto", kind: rowBool, b: &f.s.Cat},
 		{label: "Spinge finestre", kind: rowBool, b: &f.s.Push},
 	}
+	return f
+}
+
+// newMemoForm: modulo per un promemoria post-it.
+func newMemoForm() *form {
+	f := &form{title: "Nuovo promemoria", memo: true, memoAt: "+15"}
+	f.cols[0] = []formRow{
+		{label: "Cosa ricordarti", kind: rowHead},
+		{label: "Testo", kind: rowText, txt: &f.memoText},
+		{label: "Quando (15:30 o +10)", kind: rowText, txt: &f.memoAt},
+	}
+	f.focus = &f.memoText
 	return f
 }
 
@@ -130,6 +145,14 @@ func (g *Game) openSettings() {
 	g.repass = g.tick + 20       // il cambio di stile può sovrascrivere il passthrough: lo si riapplica
 }
 
+func (g *Game) openMemo() {
+	g.hidden, g.menu, g.guideOn, g.statsUntil = false, nil, false, 0
+	g.form = newMemoForm()
+	setActivatable(g.hwnd, true)
+	bringToFront(g.hwnd) // il cursore è già nel campo Testo: si può scrivere subito
+	g.repass = g.tick + 20
+}
+
 func (g *Game) closeSettings() {
 	g.form = nil
 	setActivatable(g.hwnd, false)
@@ -163,6 +186,9 @@ func (g *Game) formGeom() (x, y, w, h, colW, rowH float64) {
 	colW, rowH = 360*dpi, 27*dpi
 	rows := max(len(g.form.cols[0]), len(g.form.cols[1]))
 	w = 2*colW + 3*24*dpi
+	if len(g.form.cols[1]) == 0 { // stretta: il messaggio va sopra i pulsanti, non accanto
+		w, h = colW+2*24*dpi, h+34*dpi
+	}
 	h = 64*dpi + float64(rows)*rowH + 70*dpi
 	_, l, r := g.world.floor(g.pet.X)
 	x = clamp((l+r)/2-w/2, 4, g.world.W-w-4)
@@ -214,6 +240,15 @@ func (g *Game) formClick(cx, cy float64) {
 	f := g.form
 	save, cancel := g.formButtons()
 	switch {
+	case inBox(save, cx, cy) && f.memo:
+		m, err := f.memoResult(time.Now())
+		if err != "" {
+			f.err = err
+			return
+		}
+		g.closeSettings()
+		g.addMemo(m)
+		return
 	case inBox(save, cx, cy):
 		s, err := f.result()
 		if err != "" {
@@ -303,8 +338,9 @@ func (g *Game) drawForm(dst *ebiten.Image) {
 	box := roundRect(x, y, w, h, 14*dpi)
 	strokePath(dst, box, 2.5*dpi, outline)
 	fillPath(dst, box, color.RGBA{0x22, 0x25, 0x2B, 0xFF})
-	g.uiText(dst, "Impostazioni", x+24*dpi, y+18*dpi, 17, orange)
-	g.uiText(dst, "Esc per chiudere senza salvare", x+w-230*dpi, y+24*dpi, 11, uiGray)
+	g.uiText(dst, f.title, x+24*dpi, y+18*dpi, 17, orange)
+	esc := "Esc per chiudere senza salvare"
+	g.uiText(dst, esc, x+w-24*dpi-textWidth(g, esc)*11/12, y+24*dpi, 11, uiGray)
 	light := color.RGBA{0xD8, 0xDC, 0xE0, 0xff}
 	field := color.RGBA{0x33, 0x37, 0x3E, 0xff}
 	for i, col := range f.cols {
@@ -357,10 +393,14 @@ func (g *Game) drawForm(dst *ebiten.Image) {
 			}
 		}
 	}
+	my := y + h - 46*dpi
+	if len(f.cols[1]) == 0 {
+		my = y + h - 84*dpi
+	}
 	if f.err != "" {
-		g.uiText(dst, f.err, x+24*dpi, y+h-46*dpi, 12, ledRed)
+		g.uiText(dst, f.err, x+24*dpi, my, 12, ledRed)
 	} else {
-		g.uiText(dst, "Clic su un campo per scrivere, Ctrl+V per incollare.", x+24*dpi, y+h-46*dpi, 11, uiGray)
+		g.uiText(dst, "Clic su un campo per scrivere, Ctrl+V per incollare.", x+24*dpi, my, 11, uiGray)
 	}
 	save, cancel := g.formButtons()
 	for _, b := range []struct {

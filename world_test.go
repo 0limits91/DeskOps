@@ -339,3 +339,17 @@ func TestGattoRaggiungeIlDevOps(t *testing.T) {
 		t.Fatalf("il gatto doveva essere sulla finestra con lui: %+v (pet On=%d)", c, p.On)
 	}
 }
+
+func TestFinestraMassimizzataLoFaScendere(t *testing.T) {
+	w := &World{W: 1000, Floor: 900, S: 1, Wins: []Rect{{ID: 1, L: 100, T: 300, R: 600, B: 700}}}
+	p := NewPet(300, 1)
+	run(p, w, 120)
+	if p.On != 1 {
+		t.Fatalf("doveva atterrare sulla finestra: On=%d st=%v", p.On, p.St)
+	}
+	w.Wins[0] = Rect{ID: 1, L: 0, T: 0, R: 1000, B: 900} // massimizzata: il bordo è in cima allo schermo
+	run(p, w, 400)
+	if p.On == 1 || p.Y < 40 {
+		t.Fatalf("non doveva restare sul bordo fuori dallo schermo: On=%d Y=%v st=%v", p.On, p.Y, p.St)
+	}
+}

@@ -165,7 +165,7 @@ func (g *Game) start() {
 	g.poll.svc.set(g.set.Services)
 	updateRepo.Store(g.set.UpdateRepo)
 	startUpdater(g.cmds)
-	startHotkey(g.cmds)
+	startHotkey(g.cmds, g.hwnd)
 	if !g.set.Guide { // al primo avvio mostra cosa sa fare
 		g.guideOn, g.set.Guide = true, true
 		g.set.save()
@@ -205,6 +205,8 @@ func (g *Game) command(c string) bool {
 		}
 	case "settings":
 		g.openSettings()
+	case "memo":
+		g.openMemo()
 	case "hack-on", "hack-off":
 		g.set.Hack = c == "hack-on"
 		g.set.save()
@@ -237,6 +239,9 @@ func (g *Game) command(c string) bool {
 		g.say(g.pet, "Eccomi!", 120)
 	default:
 		switch {
+		case strings.HasPrefix(c, "clip:"): // esito degli strumenti sugli appunti (Ctrl+Alt+J)
+			g.hidden = false
+			g.say(g.pet, c[5:], 300)
 		case strings.HasPrefix(c, "jig:"):
 			g.jigStart(c[4:])
 		case strings.HasPrefix(c, "updated:"): // aggiornamento installato: riavvia con la versione nuova
@@ -739,6 +744,15 @@ func (g *Game) openMenu(x, y float64) {
 		}
 	} else {
 		g.menu.items = append(g.menu.items, menuItem{"Annulla il timer", func() { g.timerEnd = time.Time{} }})
+	}
+	g.menu.items = append(g.menu.items,
+		menuItem{"Nuovo promemoria", g.openMemo})
+	if n := len(g.set.Memos); n > 0 {
+		g.menu.items = append(g.menu.items, menuItem{fmt.Sprintf("Cancella i promemoria (%d)", n), func() {
+			g.set.Memos = nil
+			g.set.save()
+			g.say(p, "Promemoria cancellati.", 100)
+		}})
 	}
 	g.menu.items = append(g.menu.items,
 		menuItem{"Statistiche e obiettivi", func() { g.statsUntil = g.tick + 60*30 }},

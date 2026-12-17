@@ -38,6 +38,7 @@ type bubble struct {
 	who   *Pet
 	text  string
 	until int
+	note  bool // post-it giallo (promemoria)
 }
 
 // say mostra un fumetto sopra al personaggio per frames frame.
@@ -48,7 +49,7 @@ func (g *Game) say(p *Pet, s string, frames int) {
 			keep = append(keep, b)
 		}
 	}
-	g.bubbles = append(keep, bubble{p, s, g.tick + frames})
+	g.bubbles = append(keep, bubble{p, s, g.tick + frames, false})
 	if g.set.Sound && g.snd != nil && frames < 1<<20 {
 		pitch := 250 + 70*g.mood // voce più acuta se è contento
 		if p != g.pet {
@@ -96,6 +97,12 @@ func strokePath(dst *ebiten.Image, p *vector.Path, w float64, c color.Color) {
 	vector.StrokePath(dst, p, &vector.StrokeOptions{Width: float32(w), LineJoin: vector.LineJoinRound}, op)
 }
 
+// note: come say, ma il fumetto è un post-it giallo.
+func (g *Game) note(p *Pet, s string, frames int) {
+	g.say(p, s, frames)
+	g.bubbles[len(g.bubbles)-1].note = true
+}
+
 func (g *Game) drawBubbles(dst *ebiten.Image) {
 	dpi := g.world.S / zoom
 	for _, b := range g.bubbles {
@@ -118,8 +125,12 @@ func (g *Game) drawBubbles(dst *ebiten.Image) {
 		box := roundRect(x, y, bw, bh, 8*dpi)
 		strokePath(dst, box, 2.5*dpi, outline) // contorno sotto, poi riempimento sopra: niente linea tra fumetto e coda
 		strokePath(dst, &tail, 2.5*dpi, outline)
-		fillPath(dst, box, white)
-		fillPath(dst, &tail, white)
+		bg := color.Color(white)
+		if b.note {
+			bg = color.RGBA{0xFF, 0xE9, 0x7D, 0xff}
+		}
+		fillPath(dst, box, bg)
+		fillPath(dst, &tail, bg)
 		g.uiText(dst, b.text, x+pad, y+pad, 13, outline)
 	}
 }

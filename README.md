@@ -21,6 +21,10 @@ Serve Go 1.27 o successivo.
 
 - Doppio clic sul personaggio: menu delle azioni (pomodoro, timer, impostazioni...)
 - Ctrl+Alt+D: mostra o nasconde il personaggio
+- Ctrl+Alt+J: lavora sul testo copiato e rimette il risultato negli appunti. Formatta (o compatta) il JSON,
+  decodifica Base64 e JWT (con la scadenza), converte un timestamp Unix in data. Tutto in locale.
+- Nuovo promemoria (doppio clic o barra di sistema): un post-it giallo all'orario scelto (`15:30`) o tra
+  qualche minuto (`+10`). I promemoria restano salvati anche se chiudi l'app.
 - Ctrl+Shift+Q: esce
 
 ## Impostazioni

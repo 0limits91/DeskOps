@@ -421,6 +421,10 @@ func (p *Pet) Update(w *World) {
 			p.X += dx
 			p.Y += dy
 			p.onL, p.onT = r.L, r.T
+			if (p.St == walking || p.St == idle || p.St == hacking) && r.T < 40*s {
+				p.fall(0) // finestra massimizzata o spinta in cima: lassù finirebbe fuori dallo schermo
+				return
+			}
 			if (p.St == walking || p.St == idle || p.St == hacking) && math.Hypot(dx, dy) > 45*s {
 				p.fall(dx * 0.4) // finestra strattonata: viene sbalzato via
 				p.VY = math.Min(dy*0.4, 0)
@@ -460,7 +464,7 @@ func (p *Pet) Update(w *World) {
 		p.X = clamp(p.X+p.VX, 0, w.W)
 		ny := p.Y + p.VY
 		for i, c := range w.Wins {
-			if !c.Occluder && !p.goal && p.X >= c.L && p.X <= c.R && p.Y <= c.T && ny >= c.T && !w.covered(i, p.X, c.T-1) {
+			if !c.Occluder && !p.goal && c.T >= 40*s && p.X >= c.L && p.X <= c.R && p.Y <= c.T && ny >= c.T && !w.covered(i, p.X, c.T-1) {
 				p.Y = c.T
 				p.setOn(c)
 				p.land(p.VY, s)

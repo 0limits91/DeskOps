@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -179,6 +180,8 @@ func (g *Game) toolsTick() {
 		g.ding()
 	}
 
+	g.memoTick(now)
+
 	if !visible {
 		return
 	}
@@ -240,6 +243,9 @@ func (g *Game) drawTools(dst *ebiten.Image) {
 	if g.jig {
 		lines = append(lines, "Sveglio")
 	}
+	if ms := g.set.Memos; len(ms) > 0 && ms[0].At.Sub(now) < 12*time.Hour {
+		lines = append(lines, "Promemoria "+ms[0].At.Format("15:04"))
+	}
 	if len(lines) == 0 {
 		return
 	}
@@ -259,6 +265,8 @@ func (g *Game) drawTools(dst *ebiten.Image) {
 		dot := ledRed
 		if l == "Sveglio" {
 			dot = ledGreen
+		} else if strings.HasPrefix(l, "Promemoria") {
+			dot = color.RGBA{0xFF, 0xE9, 0x7D, 0xff}
 		} else if l[0] == 'P' && t.pomoRest {
 			dot = ledGreen
 		} else if l[0] == 'T' {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -66,5 +67,52 @@ func TestAspettoEServizi(t *testing.T) {
 	}
 	if serviceName("api.example.com/health") != "api.example.com" || serviceURL("http://a.b") != "http://a.b" {
 		t.Fatal("nome o indirizzo del servizio")
+	}
+}
+
+func TestStrumentiAppunti(t *testing.T) {
+	loc := time.FixedZone("CET", 3600)
+	cases := []struct {
+		in, out, msg string
+		ok           bool
+	}{
+		{"1700000000", "14/11/2023 23:13:20", "Timestamp", true},
+		{"1700000000123", "14/11/2023 23:13:20", "Timestamp", true},
+		{`{"a":1,"b":[2]}`, "{\n  \"a\": 1,\n  \"b\": [\n    2\n  ]\n}", "JSON formattato", true},
+		{"{\n  \"a\": 1\n}", `{"a":1}`, "JSON compattato", true},
+		{"aGVsbG8gbW9uZG8=", "hello mondo", "Base64", true},
+		{"eyJ4Ijp0cnVlfQ", "{\n  \"x\": true\n}", "Base64 decodificato (era JSON)", true},
+		// header {"alg":"HS256"} payload {"sub":"1","exp":1700000000}
+		{"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwiZXhwIjoxNzAwMDAwMDAwfQ.firma", "", "JWT decodificato: scaduto il 14/11 23:13", true},
+		{"ciao", "", "Non so", false},
+		{"   ", "", "non c'è testo", false},
+	}
+	for _, c := range cases {
+		out, msg, ok := clipTransform(c.in, loc)
+		if ok != c.ok || !strings.Contains(msg, c.msg) || (c.out != "" && out != c.out) {
+			t.Errorf("%q: got %q %q %v", c.in, out, msg, ok)
+		}
+	}
+}
+
+func TestOrarioPromemoria(t *testing.T) {
+	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.Local)
+	for in, want := range map[string]time.Time{
+		"15:30":  time.Date(2026, 12, 17, 15, 30, 0, 0, time.Local),
+		"15.30":  time.Date(2026, 12, 17, 15, 30, 0, 0, time.Local),
+		"9":      time.Date(2026, 12, 18, 9, 0, 0, 0, time.Local),
+		"10:00":  time.Date(2026, 12, 18, 10, 0, 0, 0, time.Local),
+		"+10":    now.Add(10 * time.Minute),
+		"10 min": now.Add(10 * time.Minute),
+		"45m":    now.Add(45 * time.Minute),
+	} {
+		if got, ok := parseMemoTime(in, now); !ok || !got.Equal(want) {
+			t.Errorf("%q: got %v %v, want %v", in, got, ok, want)
+		}
+	}
+	for _, in := range []string{"", "25:00", "12:60", "domani", "+0", "1:2:3"} {
+		if _, ok := parseMemoTime(in, now); ok {
+			t.Errorf("%q: doveva essere rifiutato", in)
+		}
 	}
 }

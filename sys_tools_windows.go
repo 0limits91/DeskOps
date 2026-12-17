@@ -26,6 +26,10 @@ var (
 	procOpenClipboard      = user32.NewProc("OpenClipboard")
 	procCloseClipboard     = user32.NewProc("CloseClipboard")
 	procGetClipboardData   = user32.NewProc("GetClipboardData")
+	procSetClipboardData   = user32.NewProc("SetClipboardData")
+	procEmptyClipboard     = user32.NewProc("EmptyClipboard")
+	procGlobalAlloc        = kernel32.NewProc("GlobalAlloc")
+	procGlobalFree         = kernel32.NewProc("GlobalFree")
 )
 
 // keepAwake azzera i timer di inattività di Windows: niente sospensione né schermo spento.
@@ -59,14 +63,18 @@ func nudgeMouse() {
 	procSendInput.Call(2, uintptr(unsafe.Pointer(&in[0])), unsafe.Sizeof(in[0]))
 }
 
-// startHotkey registra Ctrl+Alt+D e manda "toggle" sul canale a ogni pressione.
+// startHotkey registra Ctrl+Alt+D (mostra/nascondi) e Ctrl+Alt+J (strumenti sugli appunti).
 // RegisterHotKey consegna i messaggi al thread che l'ha chiamata: serve un thread fisso con il suo ciclo.
-func startHotkey(cmds chan<- string) {
+// Gli appunti si lavorano qui e non nel ciclo di gioco: EmptyClipboard avvisa con un messaggio sincrono
+// il programma che li possedeva, e se quello è bloccato non deve bloccarsi anche il personaggio.
+func startHotkey(cmds chan<- string, hwnd uintptr) {
 	go func() {
 		runtime.LockOSThread()
 		const modAlt, modCtrl, modNoRepeat = 0x1, 0x2, 0x4000
-		if r, _, _ := procRegisterHotKey.Call(0, 1, modAlt|modCtrl|modNoRepeat, 'D'); r == 0 {
-			return // già usata da un altro programma
+		okD, _, _ := procRegisterHotKey.Call(0, 1, modAlt|modCtrl|modNoRepeat, 'D')
+		okJ, _, _ := procRegisterHotKey.Call(0, 2, modAlt|modCtrl|modNoRepeat, 'J')
+		if okD == 0 && okJ == 0 {
+			return // già usate da un altro programma
 		}
 		var msg struct {
 			hwnd           uintptr
@@ -80,11 +88,22 @@ func startHotkey(cmds chan<- string) {
 			if r, _, _ := procGetMessage.Call(uintptr(unsafe.Pointer(&msg)), 0, 0, 0); int32(r) <= 0 {
 				return
 			}
-			if msg.message == 0x312 { // WM_HOTKEY
-				select {
-				case cmds <- "toggle":
-				default:
+			if msg.message != 0x312 { // WM_HOTKEY
+				continue
+			}
+			c := "toggle"
+			if msg.wparam == 2 {
+				out, m, ok := clipTransform(clipboardText(), time.Local)
+				if ok && !setClipboardText(hwnd, out) {
+					m = "Non riesco a scrivere negli appunti: riprova."
+				} else if ok {
+					m += "\n" + clipPreview(out) + "\n(copiato negli appunti)"
 				}
+				c = "clip:" + m
+			}
+			select {
+			case cmds <- c:
+			default:
 			}
 		}
 	}()
@@ -128,6 +147,43 @@ func clipboardText() string {
 	}
 	defer procGlobalUnlock.Call(h)
 	return windows.UTF16PtrToString((*uint16)(unsafe.Add(unsafe.Pointer(nil), p)))
+}
+
+// setClipboardText mette s negli appunti come testo Unicode.
+func setClipboardText(hwnd uintptr, s string) bool {
+	u, err := windows.UTF16FromString(s)
+	if err != nil {
+		return false
+	}
+	var ok bool
+	for range 5 { // un altro programma può tenerli aperti per un attimo
+		if r, _, _ := procOpenClipboard.Call(hwnd); r != 0 {
+			ok = true
+			break
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	if !ok {
+		return false
+	}
+	defer procCloseClipboard.Call()
+	procEmptyClipboard.Call()
+	h, _, _ := procGlobalAlloc.Call(0x2, uintptr(len(u)*2)) // GMEM_MOVEABLE
+	if h == 0 {
+		return false
+	}
+	p, _, _ := procGlobalLock.Call(h)
+	if p == 0 {
+		procGlobalFree.Call(h)
+		return false
+	}
+	copy(unsafe.Slice((*uint16)(unsafe.Add(unsafe.Pointer(nil), p)), len(u)), u)
+	procGlobalUnlock.Call(h)
+	if r, _, _ := procSetClipboardData.Call(13, h); r == 0 { // CF_UNICODETEXT; se riesce la memoria passa a Windows
+		procGlobalFree.Call(h)
+		return false
+	}
+	return true
 }
 
 // setActivatable: con le impostazioni aperte la finestra deve poter prendere il focus per la tastiera;

@@ -40,6 +40,8 @@ type settings struct {
 	Services []string `json:"services,omitempty"`
 	// repository GitHub "proprietario/nome" da cui scaricare gli aggiornamenti (vuoto: nessun controllo)
 	UpdateRepo string `json:"updateRepo,omitempty"`
+	// promemoria post-it in attesa, in ordine di orario
+	Memos []memo `json:"memos,omitempty"`
 }
 
 func settingsPath() string {
@@ -124,6 +126,7 @@ func startTray(icon []byte, st settings, cmds chan<- string) {
 			checks["pomo"] = systray.AddMenuItemCheckbox("Pomodoro", "25 minuti di lavoro e 5 di pausa", false)
 			systray.AddSeparator()
 			mCall := systray.AddMenuItem("Richiama il DevOps", "Lo fa tornare se è andato via")
+			mMemo := systray.AddMenuItem("Nuovo promemoria...", "Un post-it che ti mostra all'ora che scegli")
 			mSet := systray.AddMenuItem("Impostazioni...", "")
 			mStats := systray.AddMenuItem("Statistiche e obiettivi", "")
 			mGuide := systray.AddMenuItem("Guida alle funzionalità", "")
@@ -164,6 +167,7 @@ func startTray(icon []byte, st settings, cmds chan<- string) {
 			}
 			fwd(mAuto, "auto")
 			fwd(mCall, "call")
+			fwd(mMemo, "memo")
 			fwd(mSet, "settings")
 			fwd(mStats, "stats")
 			fwd(mGuide, "guide")
