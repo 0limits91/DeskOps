@@ -353,3 +353,14 @@ func TestFinestraMassimizzataLoFaScendere(t *testing.T) {
 		t.Fatalf("non doveva restare sul bordo fuori dallo schermo: On=%d Y=%v st=%v", p.On, p.Y, p.St)
 	}
 }
+
+func TestAlRackNonSiGira(t *testing.T) {
+	w := &World{W: 1000, Floor: 500, S: 1}
+	p := NewPet(300, 1)
+	p.Y, p.St, p.Act, p.Dir, p.Face, p.Timer = 500, idle, actServer, 1, 1, 300
+	p.Dir = -1 // il mouse lo chiama dall'altra parte
+	p.Update(w)
+	if p.Dir != 1 || p.Face != 1 {
+		t.Fatalf("si è girato col rack: dir %v face %v", p.Dir, p.Face)
+	}
+}

@@ -407,6 +407,9 @@ func (p *Pet) Update(w *World) {
 		return
 	}
 	p.Frame++
+	if p.St == idle && (p.Act == actServer || p.Act == actFire || p.Act == actCable) {
+		p.Dir = math.Copysign(1, p.Face) // resta girato verso il rack: il rack è disegnato davanti a lui
+	}
 	face := p.Dir
 	if p.St == climbing {
 		face = -p.Side
