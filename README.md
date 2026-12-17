@@ -1,0 +1,43 @@
+# Claude Scalatori
+
+Un DevOps che vive sopra le finestre di Windows: cammina, si arrampica, vola col jetpack, hackera le finestre
+nuove e reagisce a quello che succede sul PC. Ha anche strumenti utili: tieni sveglio il PC (MouseJiggler),
+pomodoro, timer, controllo dei servizi, avvisi su disco e RAM.
+
+Tutte le funzionalità sono descritte nella guida dentro l'app (icona nella barra di sistema → Guida).
+
+## Compilare e installare
+
+Serve Go 1.27 o successivo.
+
+```powershell
+.\build.ps1      # crea claude-scalatori.exe
+.\install.ps1    # lo installa per l'utente corrente e crea il collegamento nel menu Start
+```
+
+`install.ps1 -Autostart` lo avvia insieme a Windows, `install.ps1 -Uninstall` lo rimuove.
+
+## Comandi
+
+- Doppio clic sul personaggio: menu delle azioni (pomodoro, timer, impostazioni...)
+- Ctrl+Alt+D: mostra o nasconde il personaggio
+- Ctrl+Shift+Q: esce
+
+## Impostazioni
+
+Dal menu del doppio clic o dalla barra di sistema → Impostazioni. Vengono salvate in `claude-scalatori.json`
+accanto all'eseguibile, le statistiche in `claude-scalatori-stats.json`.
+
+## Aggiornamento automatico
+
+Facoltativo. Nelle impostazioni scrivi in "Aggiornamenti da" il repository GitHub (`proprietario/nome`):
+ogni 6 ore l'app controlla l'ultima release e, se ha un tag più recente della versione in uso e un file `.exe`
+allegato, lo scarica e si riavvia. Per pubblicare una versione: tag `vX.Y.Z`, `.\build.ps1`, release su GitHub
+con allegato `claude-scalatori.exe`.
+
+## Test
+
+```powershell
+go test ./...
+go test -tags fgtest -run TestFg ./...   # prova manuale del blocco con la finestra in primo piano
+```

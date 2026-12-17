@@ -1,0 +1,8 @@
+# eseguibili e resti degli aggiornamenti
+*.exe
+*.exe.old
+*.exe.new
+# impostazioni e statistiche personali (accanto all'eseguibile)
+claude-scalatori.json
+claude-scalatori-stats.json
+*.tmp

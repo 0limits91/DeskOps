@@ -1,0 +1,201 @@
+package main
+
+import (
+	"image/color"
+	"math"
+	"strings"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
+)
+
+// guideSections: tutte le funzionalità, mostrate nella schermata guida.
+var guideSections = []struct {
+	title string
+	items []string
+}{
+	{"Come si muove", []string{
+		"Cammina sulle finestre e sulla barra delle applicazioni",
+		"Scala telescopica per le finestre poco più in alto",
+		"Rampino per arrampicarsi in verticale",
+		"Jetpack per le finestre lontane",
+		"Paracadute per scendere, si cala lungo i lati",
+		"Segue le finestre spostate, vola via se le strattoni",
+		"Passa da un monitor all'altro",
+		"Si siede sul bordo con le gambe a penzoloni",
+		"Si appoggia al lato delle finestre",
+		"Spinge le finestre piccole (opzione nel menu)",
+	}},
+	{"Lavoro da DevOps", []string{
+		"Pipeline build-test-deploy con esito vero o fallito",
+		"Controlla il rack di server, porta i container",
+		"Hackera le finestre appena aperte",
+		"Rubber duck debugging con la paperella",
+		"Coriandoli per i rilasci importanti",
+		"Alla scrivania o sull'amaca, se le piazzi",
+	}},
+	{"Reagisce al PC", []string{
+		"Guarda la finestra attiva, a volte ci vola sopra",
+		"Se scrivi tanto scrive anche lui",
+		"PC inattivo: si addormenta, si sveglia se torni",
+		"CPU al massimo: spegne il rack in fiamme",
+		"Rete assente: ricollega il cavo",
+		"Batteria scarica: cerca il caricatore",
+		"Notifica di Windows: corre a guardarla",
+		"VS Code: programma; Teams/Zoom: in call",
+		"YouTube, Netflix, Twitch: popcorn",
+		"Commenta il sito aperto (GitHub, Jira...)",
+		"Bussa sul vetro quando cambi finestra",
+		"Cestino svuotato: porta fuori la spazzatura",
+		"Copia di file: spinge il carrello",
+		"App a schermo intero: si nasconde",
+	}},
+	{"Col mouse", []string{
+		"Trascinalo: al rilascio apre il paracadute",
+		"Lancialo: vola e poi apre il paracadute",
+		"Clic: saluta e racconta una battuta",
+		"Doppio clic: menu delle azioni",
+		"Scuotilo: gli gira la testa",
+		"Fissalo 3 secondi: si offende",
+		"Cursore a scatti: lo insegue e salta",
+		"Cursore velocissimo: si spaventa",
+	}},
+	{"Carattere", []string{
+		"Umore che dura: caffè, deploy e clic lo",
+		"   alzano; lanci, build rotte e finestre",
+		"   chiuse lo abbassano",
+		"Energia: stanco la sera, il caffè lo ricarica",
+		"Sbadigli, occhiaie, spalle curve",
+		"Se gli chiudi la finestra sotto i piedi",
+		"   ti tiene il broncio per un po'",
+		"Si ricorda delle sessioni precedenti",
+		"Si gratta la testa, sistema gli occhiali,",
+		"   guarda l'orologio, si stiracchia",
+		"Pensieri e fumetti",
+	}},
+	{"Il suo mondo", []string{
+		"Il gatto: lo segue, dorme, sale sul portatile",
+		"Colleghi: il PM, il tester, il sistemista",
+		"   che inciampa nel cavo, il collega",
+		"Arriva col caffè e va a casa all'ora scelta",
+		"Statistiche e 11 obiettivi da sbloccare",
+	}},
+	{"Stagioni e calendario", []string{
+		"Natale, inverno, estate: si veste di stagione",
+		"Meteo vero: ombrello, neve (posizione nelle impostazioni)",
+		"Compleanno (impostazioni): torta e festa",
+		"Halloween, fuochi a Capodanno",
+		"Venerdì pomeriggio balla",
+		"Di notte lampada frontale, di giorno ombra netta",
+	}},
+	{"Strumenti", []string{
+		"Tieni sveglio il PC: sempre, 1-2-4 ore, fino alle 18",
+		"   (barra di sistema); si ferma col PC bloccato",
+		"Modalità presenza: dopo qualche minuto fermo",
+		"   corre dal cursore e gli dà una spintarella",
+		"Pomodoro: lavoro e pausa con consigli (acqua,",
+		"   schiena, sguardo lontano), stretching in pausa",
+		"Timer 5, 10, 15 minuti dal doppio clic",
+		"Servizi che non rispondono: rack rosso",
+		"Disco quasi pieno: porta via gli scatoloni",
+		"RAM satura: suda",
+		"Aggiornamento automatico da GitHub (a scelta)",
+	}},
+	{"Suoni (spenti di default)", []string{
+		"Tastiera, jetpack, accesso ottenuto, atterraggio",
+		"Voce a sillabe che cambia con l'umore",
+		"Passi diversi su finestre e barra",
+	}},
+	{"Controlli", []string{
+		"Icona nella barra di sistema: visibile, pausa,",
+		"   hack, suoni, gatto, spingere finestre, jiggler,",
+		"   pomodoro, avvio con Windows, impostazioni,",
+		"   statistiche, guida, esci",
+		"Ctrl+Alt+D: mostra o nascondi",
+		"Ctrl+Shift+Q per uscire",
+		"Impostazioni: nome, aspetto, orari, meteo,",
+		"   compleanno, pomodoro, servizi (doppio clic",
+		"   o barra di sistema)",
+	}},
+}
+
+func (g *Game) guideOpen() bool { return g.guideOn }
+
+// guideLayout: colonne della guida, centrate sul monitor dove si trova lui.
+func (g *Game) guideLayout() (x, y, w, h float64, cols [][]string) {
+	dpi := g.world.S / zoom
+	lh := 11 * 1.35 * dpi
+	var all [][]string
+	for _, sec := range guideSections {
+		blk := append([]string{"#" + sec.title}, sec.items...)
+		all = append(all, blk)
+	}
+	// tre colonne bilanciate per numero di righe
+	total := 0
+	for _, b := range all {
+		total += len(b) + 1
+	}
+	cols = make([][]string, 3)
+	c, n := 0, 0
+	for _, b := range all {
+		if n > 0 && n+len(b)/2 > total/3 && c < 2 {
+			c, n = c+1, 0
+		}
+		cols[c] = append(cols[c], b...)
+		cols[c] = append(cols[c], "")
+		n += len(b) + 1
+	}
+	colW, rows := 0.0, 0
+	for _, col := range cols {
+		for _, l := range col {
+			lw, _ := text.Measure(strings.TrimPrefix(l, "#"), g.face(11), 0)
+			colW = math.Max(colW, lw)
+		}
+		rows = max(rows, len(col))
+	}
+	colW += 16 * dpi // il pallino davanti alle voci
+	gap := 24 * dpi
+	w = 3*colW + 2*gap + 48*dpi
+	h = float64(rows)*lh + 90*dpi
+	_, l, r := g.world.floor(g.pet.X)
+	x = clamp((l+r)/2-w/2, 4, g.world.W-w-4)
+	y = clamp((g.h-h)/2, 4, math.Max(4, g.h-h-4))
+	return
+}
+
+func (g *Game) guideHit(cx, cy float64) bool {
+	if !g.guideOn {
+		return false
+	}
+	x, y, w, h, _ := g.guideLayout()
+	return cx >= x && cx <= x+w && cy >= y && cy <= y+h
+}
+
+func (g *Game) drawGuide(dst *ebiten.Image) {
+	if !g.guideOn {
+		return
+	}
+	dpi := g.world.S / zoom
+	x, y, w, h, cols := g.guideLayout()
+	box := roundRect(x, y, w, h, 14*dpi)
+	strokePath(dst, box, 2.5*dpi, outline)
+	fillPath(dst, box, color.RGBA{0x22, 0x25, 0x2B, 0xFF})
+	g.uiText(dst, "Claude Scalatori: tutto quello che sa fare", x+24*dpi, y+16*dpi, 17, orange)
+	g.uiText(dst, "clic per chiudere", x+w-130*dpi, y+22*dpi, 11, color.RGBA{0x9A, 0xA0, 0xA6, 0xff})
+	lh := 11 * 1.35 * dpi
+	colW := (w - 48*dpi - 48*dpi) / 3
+	for i, col := range cols {
+		cx := x + 24*dpi + float64(i)*(colW+24*dpi)
+		for j, l := range col {
+			ly := y + 60*dpi + float64(j)*lh
+			switch {
+			case strings.HasPrefix(l, "#"):
+				g.uiText(dst, l[1:], cx, ly, 12, orange)
+			case strings.HasPrefix(l, "   "):
+				g.uiText(dst, l, cx+6*dpi, ly, 11, color.RGBA{0xD8, 0xDC, 0xE0, 0xff})
+			case l != "":
+				g.uiText(dst, "•  "+l, cx, ly, 11, color.RGBA{0xD8, 0xDC, 0xE0, 0xff})
+			}
+		}
+	}
+}
