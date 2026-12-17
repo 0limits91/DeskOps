@@ -27,6 +27,7 @@ type settings struct {
 	Push     bool    `json:"pushWindows"` // può spingere le finestre piccole
 	Guide    bool    `json:"guideSeen"`
 	Name     string  `json:"name,omitempty"`
+	UserName string  `json:"userName,omitempty"` // come ti chiama quando ti vuole bene
 	Look     lookSet `json:"look"`
 	Arrive   int     `json:"arriveHour"` // arriva in ufficio
 	Leave    int     `json:"leaveHour"`  // va a casa

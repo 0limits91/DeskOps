@@ -68,7 +68,11 @@ func (g *Game) startAlive() {
 	g.days = calendarFor(now, g.set.Birthday)
 	g.night = now.Hour() >= 20 || now.Hour() < 7
 	g.danceNext = g.tick + 60*60
-	if msg := g.st.greeting(now, g.set.Name); msg != "" {
+	msg := g.st.greeting(now, g.set.Name)
+	if msg == "" {
+		msg = g.st.memoryLine(now, g.you())
+	}
+	if msg != "" {
 		g.say(g.pet, msg, 260)
 	}
 }

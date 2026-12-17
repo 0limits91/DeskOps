@@ -91,6 +91,7 @@ func (g *Game) lifeTick() {
 		l.st.Closed++
 		l.grudgeUntil = g.tick + 60*60*3
 		g.feel(-0.3)
+		g.like(-0.05)
 		g.say(p, "Ehi! Ci stavo sopra!", 180)
 	}
 
@@ -108,6 +109,7 @@ func (g *Game) lifeTick() {
 		if l.shaken {
 			p.Dizzy = 420
 			g.feel(-0.2)
+			g.like(-0.05)
 			g.say(p, "Mi gira tutto...", 200)
 		}
 		l.shaken, l.revs = false, nil

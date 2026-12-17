@@ -37,7 +37,7 @@ type formRow struct {
 type form struct {
 	s                 settings
 	lat, lon, svc, bd string
-	name, repo        string
+	name, repo, you   string
 	title             string
 	memo              bool // modulo del promemoria invece delle impostazioni
 	memoText, memoAt  string
@@ -56,7 +56,7 @@ func fmtCoord(v *float64) string {
 
 func newForm(s settings) *form {
 	f := &form{title: "Impostazioni", s: s, lat: fmtCoord(s.Lat), lon: fmtCoord(s.Lon), svc: strings.Join(s.Services, ", "),
-		bd: s.Birthday, name: s.Name, repo: s.UpdateRepo}
+		bd: s.Birthday, name: s.Name, repo: s.UpdateRepo, you: s.UserName}
 	l := &f.s.Look
 	f.cols[0] = []formRow{
 		{label: "Personaggio", kind: rowHead},
@@ -70,6 +70,7 @@ func newForm(s settings) *form {
 		{label: "Giornata", kind: rowHead},
 		{label: "Arriva alle", kind: rowNum, num: &f.s.Arrive, lo: 5, hi: 12, step: 1, unit: ":00"},
 		{label: "Va a casa alle", kind: rowNum, num: &f.s.Leave, lo: 13, hi: 23, step: 1, unit: ":00"},
+		{label: "Il tuo nome", kind: rowText, txt: &f.you},
 		{label: "Compleanno (MM-GG)", kind: rowText, txt: &f.bd},
 		{label: "Latitudine (meteo)", kind: rowText, txt: &f.lat},
 		{label: "Longitudine (meteo)", kind: rowText, txt: &f.lon},
@@ -107,6 +108,7 @@ func newMemoForm() *form {
 func (f *form) result() (settings, string) {
 	s := f.s
 	s.Name = strings.TrimSpace(f.name)
+	s.UserName = strings.TrimSpace(f.you)
 	s.Birthday = strings.TrimSpace(f.bd)
 	if s.Birthday != "" {
 		if _, err := time.Parse("01-02", s.Birthday); err != nil {

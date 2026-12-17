@@ -21,19 +21,32 @@ type stats struct {
 	DayThrows, PrevThrows int    // lanci di oggi e del giorno prima
 	BirthdayYear          int    // ultimo anno in cui ha fatto gli auguri
 	Props                 []Prop // scrivania e amaca piazzate sul pavimento
+	// vita da NPC
+	Needs     needs
+	Affection float64            // rapporto con te, -1 diffidente ... 1 amici
+	Days      int                // giorni passati insieme (fanno crescere l'angolo ufficio)
+	DoneToday []string           // appuntamenti della giornata già fatti
+	Apps      map[string]int     // aperture di oggi per programma
+	LateDay   string             // ultimo giorno in cui hai lavorato fino a tardi
+	LateHour  int                // e fino a che ora (25 = l'una di notte)
+	Rel       map[string]float64 // simpatia per ogni collega
 }
 
 // rollDay: a giorno nuovo i lanci di oggi diventano quelli di "ieri" (solo se era davvero ieri).
-func (s *stats) rollDay(now time.Time) {
+// true se il giorno è cambiato.
+func (s *stats) rollDay(now time.Time) bool {
 	today := now.Format("2006-01-02")
 	if s.Day == today {
-		return
+		return false
 	}
+	s.Days++
+	s.DoneToday, s.Apps = nil, nil
 	s.PrevThrows = 0
 	if s.Day == now.AddDate(0, 0, -1).Format("2006-01-02") {
 		s.PrevThrows = s.DayThrows
 	}
 	s.Day, s.DayThrows = today, 0
+	return true
 }
 
 // greeting: saluto all'avvio che si ricorda dell'ultima volta ("" se non c'è niente da dire).
@@ -136,5 +149,8 @@ func (s *stats) text() string {
 		}
 		t += fmt.Sprintf("%s %s - %s\n", mark, a.name, a.desc)
 	}
+	n := s.Needs
+	t += fmt.Sprintf("\nRapporto con te: %s\nGiorni insieme: %d\nFame %d%%  Sete %d%%  Noia %d%%  Sonno %d%%",
+		bond(s.Affection), s.Days, int(n.Hunger*100), int(n.Thirst*100), int(n.Bored*100), int(n.Sleepy*100))
 	return t
 }

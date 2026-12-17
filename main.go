@@ -77,7 +77,11 @@ type Game struct {
 	myLook          look  // aspetto scelto nelle impostazioni
 	restart         bool  // riavviare all'uscita (aggiornamento installato)
 	repass          int   // tick in cui riapplicare il passthrough (dopo un cambio di stile della finestra)
+	buddy           *Pet  // secondo collega che a volte arriva insieme al primo
+	buddyV          visitor
+	colTalk         [2]string // battuta della visita in corso
 	life
+	npc
 	alive
 	tools
 }
@@ -115,8 +119,13 @@ func (g *Game) Update() error {
 	if g.tick%120 == 0 {
 		g.placeOnAllMonitors()
 	}
-	if g.tick%30 == 0 {
-		g.dnd = fullscreenBusy()
+	if g.tick%30 == 0 { // a schermo intero sparisce, tranne per un video: lì si siede a guardarlo coi popcorn
+		busy, cat := fullscreenBusy(), ""
+		if fg := foregroundWindow(); busy && fg != 0 {
+			cat = appCategory(processName(fg), windowTitle(fg))
+		}
+		g.movieMode(busy && cat == "video")
+		g.dnd = busy && !g.movie
 	}
 	if g.hidden || g.paused || g.dnd {
 		g.setPass(true)
@@ -132,6 +141,7 @@ func (g *Game) Update() error {
 	g.sensors()
 	g.lifeTick()
 	g.aliveTick()
+	g.npcTick()
 	p := g.pet
 	if g.set.Hack && g.pending != 0 && p.StartHack(g.pending, &g.world) {
 		g.pending = 0
@@ -166,6 +176,7 @@ func (g *Game) start() {
 	updateRepo.Store(g.set.UpdateRepo)
 	startUpdater(g.cmds)
 	startHotkey(g.cmds, g.hwnd)
+	startAudioWatch()
 	if !g.set.Guide { // al primo avvio mostra cosa sa fare
 		g.guideOn, g.set.Guide = true, true
 		g.set.save()
@@ -236,7 +247,8 @@ func (g *Game) command(c string) bool {
 		} else {
 			g.pet.Wave = 70
 		}
-		g.say(g.pet, "Eccomi!", 120)
+		g.like(0.03)
+		g.say(g.pet, "Eccomi"+g.you()+"!", 120)
 	default:
 		switch {
 		case strings.HasPrefix(c, "clip:"): // esito degli strumenti sugli appunti (Ctrl+Alt+J)
@@ -482,19 +494,33 @@ func (g *Game) confetti(x, y float64) {
 	}
 }
 
-// visitor: un collega che passa a trovarlo, con le sue battute.
+// visitor: un collega che passa a trovarlo, con il suo carattere.
 type visitor struct {
-	name, ask, reply string
-	look             look
-	trip             bool // inciampa nel cavo arrivando
+	name   string
+	talks  [][2]string // domanda del collega e risposta del DevOps
+	look   look
+	trip   bool    // inciampa nel cavo arrivando
+	warmth float64 // quanto la visita fa crescere la simpatia del DevOps per lui
+	gossip string  // cosa racconta a un altro collega quando arrivano in due
+	grumpy bool    // risponde ai pettegolezzi brontolando
 }
 
 var visitors = []visitor{
-	{"Collega", "Hai un minuto?", "Per te sempre. Cioè no.", colleagueLook, false},
-	{"Giulia (PM)", "Mi fai una stima veloce?", "Due settimane. Forse tre. Diciamo sei.", pmLook, false},
-	{"Marco (QA)", "Ho trovato un bug... anzi dodici.", "Non è un bug, è una feature!", qaLook, false},
-	{"Luca (Sistemi)", "Chi ha lasciato questo cavo qui?!", "Era il cavo del server di produzione...", sysLook, true},
+	{name: "Andrea", look: colleagueLook, warmth: 0.12, gossip: "Hai sentito? Giulia vuole rilasciare di venerdì.",
+		talks: [][2]string{{"Hai un minuto?", "Per te sempre. Cioè no."}, {"Andiamo a pranzo insieme dopo?", "Solo se offri tu."},
+			{"Ti ho portato un caffè.", "Sei il mio collega preferito, ufficialmente."}}},
+	{name: "Giulia (PM)", look: pmLook, warmth: 0.02, gossip: "Marco ha aperto altri dodici ticket, uno per ogni pixel.",
+		talks: [][2]string{{"Mi fai una stima veloce?", "Due settimane. Forse tre. Diciamo sei."}, {"Possiamo rilasciare venerdì?", "Di venerdì? Mai di venerdì."},
+			{"Il cliente vuole solo un piccolo cambiamento.", "Quelli piccoli sono i peggiori."}}},
+	{name: "Marco (QA)", look: qaLook, warmth: -0.04, gossip: "Luca ha staccato di nuovo un cavo in sala server.",
+		talks: [][2]string{{"Ho trovato un bug... anzi dodici.", "Non è un bug, è una feature!"}, {"In staging non funziona niente.", "In produzione invece va? Ah, no."},
+			{"Hai scritto i test, vero?", "Certo. Nella mia testa."}}},
+	{name: "Luca (Sistemi)", look: sysLook, trip: true, warmth: -0.08, grumpy: true, gossip: "Andrea ha finito di nuovo tutto il caffè.",
+		talks: [][2]string{{"Chi ha lasciato questo cavo qui?!", "Era il cavo del server di produzione..."}, {"Il condizionatore della sala server è rotto.", "Allora oggi deploy in costume da bagno."},
+			{"Chi ha riempito il disco di log?", "Non guardare me. Guarda il logger."}}},
 }
+
+func (v visitor) short() string { return strings.Fields(v.name)[0] }
 
 // updateColleague: ogni tanto passa un collega a trovarlo.
 func (g *Game) updateColleague() {
@@ -502,7 +528,8 @@ func (g *Game) updateColleague() {
 	c := g.colleague
 	if c == nil {
 		if g.tick >= g.colNext && p.Free() && p.On == 0 {
-			g.visitor = visitors[p.rng.Intn(len(visitors))]
+			i := p.rng.Intn(len(visitors))
+			g.visitor = visitors[i]
 			_, l, r := w.floor(p.X)
 			c = NewPet(l-25*s, 99)
 			c.Dir = 1
@@ -511,6 +538,11 @@ func (g *Game) updateColleague() {
 			}
 			c.Face, c.St, c.Act = c.Dir, walking, actCoffee // in piedi con la tazza mentre parla
 			g.colleague, g.colPhase, g.colTrip = c, 0, 0
+			if p.rng.Intn(3) == 0 { // a volte arrivano in due, chiacchierando
+				g.buddyV = visitors[(i+1+p.rng.Intn(len(visitors)-1))%len(visitors)]
+				g.buddy = NewPet(c.X-c.Dir*30*s, 98)
+				g.buddy.Dir, g.buddy.Face, g.buddy.St, g.buddy.Act = c.Dir, c.Dir, walking, actCoffee
+			}
 		}
 		return
 	}
@@ -531,20 +563,40 @@ func (g *Game) updateColleague() {
 		}
 		if math.Abs(c.X-p.X) < 45*s {
 			g.colPhase, c.Timer, c.St = 1, 260, idle
-			g.say(c, v.name+": "+v.ask, 160)
+			if g.buddy != nil {
+				c.Timer = 420
+			}
+			g.colTalk = v.talks[p.rng.Intn(len(v.talks))]
+			g.say(c, v.name+": "+g.colTalk[0], 160)
 			p.Dir = math.Copysign(1, c.X-p.X)
-			p.StartAct(actCoffee, 320)
+			p.StartAct(actCoffee, c.Timer+60)
+			switch rel := g.st.Rel[v.short()]; { // simpatie e antipatie che si porta dietro tra una visita e l'altra
+			case rel > 0.3:
+				g.say(p, "Ehi "+v.short()+"! Che piacere.", 120)
+			case rel < -0.3:
+				g.say(p, "Ah... sei tu, "+v.short()+".", 120)
+			}
 		}
 	case 1: // chiacchiera
 		target = 0
-		if c.Timer--; c.Timer == 120 {
-			g.say(p, v.reply, 160)
-		} else if c.Timer <= 0 {
+		c.Timer--
+		switch {
+		case c.Timer == 120+boolInt(g.buddy != nil)*160:
+			g.say(p, g.colTalk[1], 160)
+		case g.buddy != nil && c.Timer == 200:
+			g.say(g.buddy, g.buddyV.short()+": "+g.buddyV.gossip, 150)
+		case g.buddy != nil && c.Timer == 70:
+			g.say(c, map[bool]string{true: "Non me ne parlare...", false: "Ahah, tipico!"}[v.grumpy], 110)
+		case c.Timer <= 0:
 			g.colPhase, c.Dir, c.St = 2, -c.Dir, walking
+			if g.st.Rel == nil {
+				g.st.Rel = map[string]float64{}
+			}
+			g.st.Rel[v.short()] = clamp(g.st.Rel[v.short()]+v.warmth+(p.rng.Float64()-0.5)*0.06, -1, 1)
 		}
 	case 2: // se ne va
 		if c.X < -40*s || c.X > w.W+40*s {
-			g.colleague = nil
+			g.colleague, g.buddy = nil, nil
 			g.colNext = g.tick + 60*60*(8+p.rng.Intn(12))
 			return
 		}
@@ -553,6 +605,27 @@ func (g *Game) updateColleague() {
 	c.X += c.Dir * c.Speed
 	c.Dist += c.Speed
 	c.Y, _, _ = w.floor(c.X)
+	if b := g.buddy; b != nil { // il secondo collega gli sta dietro
+		b.Frame++
+		b.Dir, b.St = c.Dir, c.St
+		b.Face += (b.Dir - b.Face) * 0.18
+		tx := c.X - c.Dir*30*s
+		if g.colPhase == 1 {
+			tx = c.X + math.Copysign(30*s, c.X-p.X) // durante la chiacchierata accanto, dalla parte opposta al DevOps
+			b.Dir = -math.Copysign(1, c.X-p.X)
+		}
+		b.Speed = math.Abs(tx-b.X) * 0.08
+		b.X += math.Copysign(math.Min(b.Speed, 3*s), tx-b.X)
+		b.Dist += b.Speed
+		b.Y, _, _ = w.floor(b.X)
+	}
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func (g *Game) updateParticles() {
@@ -660,6 +733,7 @@ func (g *Game) handleMouse() {
 			g.st.Throws++
 			g.st.DayThrows++
 			g.feel(-0.1)
+			g.like(-0.08)
 		} else {
 			p.Drop()
 		}
@@ -680,7 +754,12 @@ func (g *Game) handleMouse() {
 				p.Wave = 70
 			}
 			g.feel(0.05)
-			g.say(p, jokes[p.rng.Intn(len(jokes))], 200)
+			g.like(0.02)
+			if y := g.you(); y != "" && p.rng.Intn(3) == 0 {
+				g.say(p, "Ciao"+y+"!", 120)
+			} else {
+				g.say(p, jokes[p.rng.Intn(len(jokes))], 200)
+			}
 		}
 		g.lastClick = g.tick
 	case over && lb && !g.prevLB: // solo un clic nuovo, non un trascinamento che ci passa sopra

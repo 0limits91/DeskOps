@@ -62,6 +62,7 @@ type wear struct {
 	hat               int // 0 niente, 1 berretto di lana, 2 cappello di Babbo Natale, 3 cappellino
 	scarf, shades     bool
 	umbrella, snowing bool
+	cold              bool // fa freddo: ogni tanto trema
 }
 
 const (
@@ -106,7 +107,7 @@ func wearFor(now time.Time, temp float64, code int, ok bool, birthday string) we
 		winter = winter || w.snowing
 	}
 	if winter {
-		w.hat, w.scarf = hatBeanie, true
+		w.hat, w.scarf, w.cold = hatBeanie, true, true
 	}
 	if summer && !w.umbrella {
 		w.hat, w.shades = hatCap, true

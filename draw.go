@@ -259,6 +259,11 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	}
 	g.drawParticles(screen)
 	g.drawProps(screen)
+	g.drawCorner(screen)
+	if b := g.buddy; b != nil {
+		g.cur, g.look = b, g.buddyV.look
+		g.drawPet(screen)
+	}
 	if c := g.colleague; c != nil {
 		g.cur, g.look = c, g.visitor.look
 		g.drawPet(screen)
@@ -383,6 +388,28 @@ func (g *Game) drawPet(screen *ebiten.Image) {
 		case actSulk: // braccia incrociate
 			ps = stand()
 			ps.lh, ps.rh, ps.mood = pt2{4, -36}, pt2{-1.5, -35}, -1
+		case actLunch: // seduto col panino, ogni tanto un morso
+			ps = sitting()
+			ps.lh, ps.rh = pt2{-3, -20}, pt2{6, -26}
+			if p.Frame%160 < 35 {
+				ps.rh = pt2{5.5, -45}
+			}
+		case actSnack: // in piedi con la mela
+			ps = stand()
+			ps.rh = pt2{8, -30}
+			if p.Frame%140 < 30 {
+				ps.rh = pt2{5.5, -45}
+			}
+		case actWater: // annaffia la pianta
+			ps = stand()
+			ps.rh, ps.lean = pt2{11, -30}, 1.5
+		case actBoard: // scrive alla lavagna
+			ps = stand()
+			ps.rf = pt2{4, 0}
+			ps.rh, ps.lh = pt2{12 + 2*math.Sin(f*0.13), -46 + 3*math.Sin(f*0.21)}, pt2{-4, -26}
+		case actRead: // legge un libro
+			ps = stand()
+			ps.lh, ps.rh = pt2{6, -35}, pt2{9, -35}
 		case actBattery: // col portatile, si guarda intorno cercando il caricatore
 			ps = sitting()
 			ps.mood = -1
@@ -487,6 +514,10 @@ func (g *Game) drawPet(screen *ebiten.Image) {
 			ps.mood = -1
 		}
 	}
+	if p == g.pet && g.tripT > 0 { // inciampato: giù a faccia avanti e su, come il collega
+		k := math.Min(float64(75-g.tripT), float64(g.tripT)) / 37
+		d.rot, d.piv, ps.mood = 1.25*math.Min(1, k)*math.Copysign(1, d.m), pt2{6, 0}, -1
+	}
 	if p == g.colleague && g.colTrip > 0 { // inciampa: cade in avanti e si rialza
 		k := math.Min(float64(70-g.colTrip), float64(g.colTrip)) / 35
 		d.rot, d.piv, ps.mood = 1.25*k*math.Copysign(1, d.m), pt2{6, 0}, -1
@@ -503,6 +534,16 @@ func (g *Game) drawPet(screen *ebiten.Image) {
 			ps.lh, ps.rh, ps.lean = pt2{-5, -68}, pt2{5, -68}, -1.5
 		case fidKnock:
 			ps.rh = pt2{13, -44 + 2*math.Sin(f*0.9)}
+		case fidShake: // si scrolla come un cane bagnato
+			ps.lh, ps.rh = pt2{-10, -30}, pt2{10, -30}
+			d.rot, d.piv = math.Sin(f*1.1)*0.22, pt2{0, -8}
+		case fidShiver: // braccia strette, trema
+			ps.lh, ps.rh, ps.mood = pt2{4, -36}, pt2{-1.5, -35}, -1
+			d.fx += math.Sin(f*2.3) * 0.5 * s
+		case fidShh: // dito sulle labbra
+			ps.rh = pt2{5.5, -46.5}
+		case fidEars: // si tappa le orecchie
+			ps.lh, ps.rh, ps.mood = pt2{-3.5, -51}, pt2{6.5, -51}, -1
 		}
 	}
 	if p.Wave > 0 && (p.St == walking || p.St == idle) { // saluta
@@ -744,7 +785,15 @@ func (g *Game) drawHead(d drawer, ps pose, hd pt2) {
 		if (g.cur.Frame+40)%230 < 6 || ps.sleep || ps.yawn {
 			d.poly(0.5, outline, at(pt2{x - 0.6, 0.4}, pt2{x + 1, 0.4})...)
 		} else {
-			d.circle(hd.x+x+0.4, hd.y+0.3, 0.65, outline)
+			ox, oy := 0.4, 0.3
+			if g.cur == g.pet && !ps.back { // segue il cursore con lo sguardo
+				a, b := d.pt(hd.x+x, hd.y)
+				dx, dy := (g.cx-float64(a))*math.Copysign(1, d.m), g.cy-float64(b)
+				if math.Hypot(dx, dy) < 450*d.s {
+					ox, oy = 0.25+clamp(dx/(90*d.s), -1, 1)*0.6, 0.3+clamp(dy/(90*d.s), -1, 1)*0.45
+				}
+			}
+			d.circle(hd.x+x+ox, hd.y+oy, 0.65, outline)
 		}
 	}
 	if g.look.glasses {
@@ -872,6 +921,19 @@ func (g *Game) drawProp(d drawer, ps pose, f float64) {
 		g.laptopBody(d)
 		g.drawCharger(d)
 		g.drawBatteryIcon(d)
+	case p.Act == actLunch:
+		g.drawSandwich(d, ps.rh)
+	case p.Act == actSnack:
+		g.drawApple(d, ps.rh)
+	case p.Act == actWater:
+		g.drawCan(d, ps.rh, f)
+	case p.Act == actBoard:
+		two(d, func(d drawer) { d.rect(ps.rh.x-0.6, ps.rh.y-3, ps.rh.x+0.6, ps.rh.y+0.5, ledRed) }) // pennarello
+	case p.Act == actRead:
+		two(d, func(d drawer) {
+			d.fill(color.RGBA{0x2F, 0x4E, 0x8C, 0xff}, pt2{4, -41}, pt2{11, -42}, pt2{11, -32}, pt2{4, -31})
+		})
+		d.poly(0.6, white, pt2{7.5, -41.5}, pt2{7.5, -31.5})
 	}
 }
 
@@ -1414,3 +1476,80 @@ func (g *Game) drawProps(screen *ebiten.Image) {
 }
 
 func wood() color.RGBA { return color.RGBA{0x8A, 0x5A, 0x32, 0xff} }
+
+// drawSandwich: panino in mano.
+func (g *Game) drawSandwich(d drawer, h pt2) {
+	two(d, func(d drawer) {
+		d.fill(color.RGBA{0xE0, 0xB0, 0x6A, 0xff}, pt2{h.x - 1, h.y - 2.5}, pt2{h.x + 7, h.y - 2.5}, pt2{h.x + 7, h.y + 1.5}, pt2{h.x - 1, h.y + 1.5})
+	})
+	d.poly(1, color.RGBA{0x5C, 0xA0, 0x3C, 0xff}, pt2{h.x - 1, h.y - 0.4}, pt2{h.x + 7, h.y - 0.4})       // insalata
+	d.poly(0.8, color.RGBA{0xC0, 0x4A, 0x4A, 0xff}, pt2{h.x - 0.5, h.y + 0.5}, pt2{h.x + 6.5, h.y + 0.5}) // salame
+}
+
+// drawApple: mela in mano.
+func (g *Game) drawApple(d drawer, h pt2) {
+	two(d, func(d drawer) { d.circle(h.x+1.5, h.y-1, 2.4, color.RGBA{0xD0, 0x30, 0x30, 0xff}) })
+	d.poly(0.6, color.RGBA{0x5C, 0x3A, 0x1E, 0xff}, pt2{h.x + 1.5, h.y - 3.2}, pt2{h.x + 2, h.y - 4.6})
+	d.circle(h.x+2.8, h.y-4.2, 0.8, color.RGBA{0x5C, 0xA0, 0x3C, 0xff})
+}
+
+// drawCan: annaffiatoio con le gocce.
+func (g *Game) drawCan(d drawer, h pt2, f float64) {
+	green := color.RGBA{0x3E, 0x8E, 0x5A, 0xff}
+	two(d, func(d drawer) {
+		d.fill(green, pt2{h.x, h.y - 3}, pt2{h.x + 6, h.y - 3}, pt2{h.x + 6, h.y + 3}, pt2{h.x, h.y + 3})
+		d.poly(1.2, green, pt2{h.x + 6, h.y + 1}, pt2{h.x + 11, h.y - 2})
+	})
+	for k := 0.0; k < 3; k++ {
+		t := math.Mod(f*0.05+k/3, 1)
+		d.circle(h.x+11.5+t*2, h.y-1+t*14, 0.6, color.RGBA{0x7F, 0xA8, 0xD9, 0xff})
+	}
+}
+
+// drawCorner: l'angolo ufficio sul pavimento del monitor principale, che cresce con i giorni insieme.
+func (g *Game) drawCorner(screen *ebiten.Image) {
+	s := g.world.S
+	y, _, _ := g.world.floor(-g.ox + 1)
+	wood := wood()
+	for _, it := range cornerItems {
+		if !g.st.has("angolo:" + it.name) {
+			continue
+		}
+		d := drawer{dst: screen, fx: g.cornerPos(it.kind), fy: y, s: s, m: 1}
+		switch it.kind {
+		case cornerPlant:
+			two(d, func(d drawer) {
+				d.fill(color.RGBA{0xB8, 0x5C, 0x38, 0xff}, pt2{-5, -9}, pt2{5, -9}, pt2{4, 0}, pt2{-4, 0})
+				for _, a := range []float64{-0.9, -0.4, 0, 0.45, 0.9} {
+					d.poly(2, color.RGBA{0x3E, 0x8E, 0x5A, 0xff}, pt2{0, -9}, pt2{9 * math.Sin(a), -9 - 12*math.Cos(a)})
+				}
+			})
+		case cornerBoard:
+			two(d, func(d drawer) {
+				d.rect(-13, -52, 13, -30, white)
+				d.poly(1.2, metalDk, pt2{-11, -30}, pt2{-14, 0})
+				d.poly(1.2, metalDk, pt2{11, -30}, pt2{14, 0})
+			})
+			d.poly(0.8, ledRed, pt2{-9, -46}, pt2{-3, -40}, pt2{3, -44}, pt2{9, -38}) // grafico che sale... quasi
+			d.poly(0.8, color.RGBA{0x3B, 0x82, 0xF6, 0xff}, pt2{-9, -35}, pt2{2, -35})
+		case cornerCoffee:
+			two(d, func(d drawer) {
+				d.rect(-7, -28, 7, 0, dark)
+				d.rect(-5, -14, 5, -12, metal)
+			})
+			d.rect(-4, -25, 4, -19, color.RGBA{0x40, 0x45, 0x4E, 0xff})
+			d.circle(3, -23, 0.9, ledGreen)
+		case cornerShelf:
+			two(d, func(d drawer) {
+				d.rect(-11, -46, 11, 0, wood)
+			})
+			for i, c := range []color.RGBA{{0xC9, 0x3A, 0x3A, 0xff}, {0x2F, 0x4E, 0x8C, 0xff}, orange, {0x3E, 0x8E, 0x5A, 0xff}} {
+				x := -9 + float64(i)*4.5
+				d.rect(x, -43, x+3.5, -32, c)
+				d.rect(x, -28, x+3.5, -17, c)
+			}
+			d.poly(1, color.RGBA{0x5C, 0x3A, 0x1E, 0xff}, pt2{-11, -31}, pt2{11, -31})
+			d.poly(1, color.RGBA{0x5C, 0x3A, 0x1E, 0xff}, pt2{-11, -16}, pt2{11, -16})
+		}
+	}
+}

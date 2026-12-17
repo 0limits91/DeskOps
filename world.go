@@ -127,6 +127,11 @@ const (
 	actDesk           // lavora alla scrivania piazzata dall'utente
 	actHammock        // riposa sull'amaca piazzata dall'utente
 	actDance          // venerdì pomeriggio: balla
+	actLunch          // pausa pranzo: seduto col panino
+	actSnack          // merenda in piedi: una mela
+	actWater          // annaffia la pianta dell'angolo ufficio
+	actBoard          // scrive alla lavagna
+	actRead           // legge un libro della libreria
 )
 
 // gesti di contorno, mentre cammina o sta in piedi
@@ -137,6 +142,10 @@ const (
 	fidWatch
 	fidStretch
 	fidKnock
+	fidShake  // si scrolla di dosso pioggia o neve
+	fidShiver // trema dal freddo
+	fidShh    // dito sulle labbra
+	fidEars   // si tappa le orecchie
 )
 
 // carichi portati camminando
@@ -329,7 +338,7 @@ func (p *Pet) Haul(load, frames int) bool {
 // sittingAct: azioni che fa da seduto.
 func sittingAct(a int) bool {
 	switch a {
-	case actLaptop, actSleep, actBattery, actCall, actWatch, actEdge, actDesk, actHammock:
+	case actLaptop, actSleep, actBattery, actCall, actWatch, actEdge, actDesk, actHammock, actLunch:
 		return true
 	}
 	return false

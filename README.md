@@ -17,6 +17,16 @@ Serve Go 1.27 o successivo.
 
 `install.ps1 -Autostart` lo avvia insieme a Windows, `install.ps1 -Uninstall` lo rimuove.
 
+## Vita da NPC
+
+Ha dei bisogni (fame, sete, noia, sonno) che salgono col tempo e sceglie da solo come soddisfarli. Segue un
+programma della giornata (stand-up, caffè, pranzo, merenda, riunioni) e si ricorda di te: l'affetto sale con
+carezze e richiami e scende coi lanci; se gli dici come ti chiami (impostazioni → "Il tuo nome") ti saluta per
+nome. Ricorda fino a che ora hai lavorato e quante volte apri gli stessi programmi. I colleghi hanno un
+carattere e lui ha simpatie e antipatie. Con i giorni passati insieme si costruisce un angolo ufficio. Il
+volume di Windows lo legge in locale con Core Audio. Le statistiche (rapporto, giorni insieme, bisogni) sono
+nel pannello Statistiche.
+
 ## Comandi
 
 - Doppio clic sul personaggio: menu delle azioni (pomodoro, timer, impostazioni...)
