@@ -8,3 +8,5 @@ deskops-stats.json
 claude-scalatori.json
 claude-scalatori-stats.json
 *.tmp
+*.rotto
+*.sha256

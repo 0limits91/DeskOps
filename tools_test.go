@@ -1,6 +1,10 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -114,5 +118,48 @@ func TestOrarioPromemoria(t *testing.T) {
 		if _, ok := parseMemoTime(in, now); ok {
 			t.Errorf("%q: doveva essere rifiutato", in)
 		}
+	}
+}
+
+func TestImpostazioniSalvateERicaricate(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "deskops.json")
+	s := defaultSettings()
+	s.UserName, s.Memos = "Ada", []memo{{At: time.Date(2026, 12, 18, 15, 30, 0, 0, time.UTC), Text: "Chiamare il fornitore"}}
+	if err := saveJSON(path, s); err != nil {
+		t.Fatal(err)
+	}
+	got := defaultSettings()
+	loadJSON(path, &got)
+	if got.UserName != "Ada" || len(got.Memos) != 1 || got.Memos[0].Text != "Chiamare il fornitore" || !got.Memos[0].At.Equal(s.Memos[0].At) {
+		t.Fatalf("promemoria persi al riavvio: %+v", got)
+	}
+	if err := os.WriteFile(path, []byte(`{"userName": "Ad`), 0o644); err != nil { // file troncato
+		t.Fatal(err)
+	}
+	loadJSON(path, &got)
+	if _, err := os.Stat(path + ".rotto"); err != nil {
+		t.Fatal("il file illeggibile doveva essere messo da parte, non sovrascritto")
+	}
+}
+
+func TestAggiornamentoSoloConImprontaGiusta(t *testing.T) {
+	type asset = struct {
+		Name string `json:"name"`
+		URL  string `json:"browser_download_url"`
+	}
+	if _, _, _, err := pickAssets("v2.0.0", []asset{{"deskops.exe", "u"}}); err == nil {
+		t.Fatal("senza .sha256 non deve proporre l'aggiornamento")
+	}
+	_, u, sum, err := pickAssets("v2.0.0", []asset{{"DeskOps.exe", "exe"}, {"deskops.exe.sha256", "sum"}})
+	if err != nil || u != "exe" || sum != "sum" {
+		t.Fatalf("asset: %q %q %v", u, sum, err)
+	}
+	b := []byte("MZ contenuto")
+	h := sha256.Sum256(b)
+	if checkSum(b, []byte(hex.EncodeToString(h[:])+"  deskops.exe\n")) != nil {
+		t.Fatal("impronta giusta rifiutata")
+	}
+	if checkSum([]byte("MZ altro"), []byte(hex.EncodeToString(h[:]))) == nil || checkSum(b, nil) == nil {
+		t.Fatal("impronta sbagliata o mancante accettata")
 	}
 }

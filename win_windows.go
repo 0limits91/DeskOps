@@ -106,9 +106,6 @@ func keyDown(vk uintptr) bool {
 	return s&0x8000 != 0
 }
 
-// quitPressed: Ctrl+Shift+Q, letto globalmente perché la finestra non riceve input.
-func quitPressed() bool { return keyDown(0x11) && keyDown(0x10) && keyDown('Q') }
-
 var procGetCursorPos = user32.NewProc("GetCursorPos")
 
 // cursorPos: posizione del mouse in pixel fisici, letta globalmente anche quando i clic attraversano la finestra.

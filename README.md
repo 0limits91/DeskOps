@@ -35,7 +35,7 @@ nel pannello Statistiche.
   decodifica Base64 e JWT (con la scadenza), converte un timestamp Unix in data. Tutto in locale.
 - Nuovo promemoria (doppio clic o barra di sistema): un post-it giallo all'orario scelto (`15:30`) o tra
   qualche minuto (`+10`). I promemoria restano salvati anche se chiudi l'app.
-- Ctrl+Shift+Q: esce
+- Esci: dall'icona nella barra di sistema o dal menu del doppio clic
 
 ## Impostazioni
 

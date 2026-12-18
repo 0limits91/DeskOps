@@ -156,8 +156,8 @@ func (g *Game) npcTick() {
 	}
 	now := time.Now()
 	st := g.st
-	if st.rollDay(now) { // giorno nuovo con l'app aperta
-		g.dayStart(now)
+	if st.rollDay(now) { // giorno nuovo con l'app aperta: ha "dormito"
+		st.Needs.Sleepy = 0
 	}
 	if st.Days == 0 { // statistiche di prima di questa versione: oggi conta come primo giorno
 		st.Days = 1
@@ -244,17 +244,21 @@ func (g *Game) npcTick() {
 			c := st.Apps[name]
 			part := map[bool]string{true: "stamattina", false: "oggi"}[now.Hour() < 13]
 			if (c == 3 || c == 10) && p.Free() && g.ready("apps", 60*60*20) {
-				g.say(p, fmt.Sprintf("È la %s volta che apri %s %s.", ordinals[c], name, part), 180)
+				g.say(p, fmt.Sprintf("È la %s volta che torni su %s %s.", ordinals[c], name, part), 180)
 			}
 		}
 		if exe != "" {
 			n.lastApp = exe
 		}
 	}
-	if h := now.Hour(); (h >= 21 || h < 4) && idleSeconds() < 60 {
-		st.LateDay, st.LateHour = st.Day, h
-		if h < 4 {
-			st.LateHour = h + 24
+	if idleSeconds() < 60 {
+		st.noteLate(now)
+	}
+	// la mattina, alla prima attività dopo le 6 (non a mezzanotte): ricordo della sera prima o del weekend
+	if h := now.Hour(); h >= 6 && h < 12 && g.tick > 60*20 && idleSeconds() < 60 && p.Free() && !st.doneToday("mattino") {
+		st.DoneToday = append(st.DoneToday, "mattino")
+		if line := st.morningLine(now, g.you()); line != "" {
+			g.say(p, line, 220)
 		}
 	}
 
@@ -336,25 +340,38 @@ func (g *Game) satisfy(k string) {
 	}
 }
 
-// dayStart: frase del mattino che si ricorda di ieri.
-func (g *Game) dayStart(now time.Time) {
-	st := g.st
-	g.st.Needs.Sleepy = 0 // ha dormito
-	yesterday := now.AddDate(0, 0, -1).Format("2006-01-02")
-	switch {
-	case st.LateDay == yesterday && st.LateHour >= 21:
-		g.say(g.pet, fmt.Sprintf("Ieri hai lavorato fino alle %d, oggi riposati un po'.", st.LateHour%24), 220)
-	case now.Weekday() == time.Monday:
-		g.say(g.pet, "Buongiorno"+g.you()+"! Com'è andato il weekend?", 200)
+// noteLate registra fino a che ora lavori la sera; dopo mezzanotte conta ancora come la serata di ieri.
+func (st *stats) noteLate(now time.Time) {
+	switch h := now.Hour(); {
+	case h >= 21:
+		st.LateDay, st.LateHour = now.Format("2006-01-02"), h
+	case h < 4:
+		st.LateDay, st.LateHour = now.AddDate(0, 0, -1).Format("2006-01-02"), h+24
 	}
 }
 
-// memoryLine: saluto all'avvio basato sui ricordi ("" se non c'è niente da dire).
-func (st *stats) memoryLine(now time.Time, you string) string {
-	yesterday := now.AddDate(0, 0, -1).Format("2006-01-02")
-	if st.LateDay == yesterday && st.LateHour >= 21 {
-		return fmt.Sprintf("Ieri hai lavorato fino alle %d, oggi riposati un po'.", st.LateHour%24)
+// morningLine: la frase del mattino ("" se non c'è niente da dire).
+func (st *stats) morningLine(now time.Time, you string) string {
+	if st.LateDay == now.AddDate(0, 0, -1).Format("2006-01-02") && st.LateHour >= 21 {
+		until := fmt.Sprintf("alle %d", st.LateHour)
+		switch st.LateHour {
+		case 24:
+			until = "a mezzanotte"
+		case 25:
+			until = "all'una"
+		case 26, 27:
+			until = fmt.Sprintf("alle %d di notte", st.LateHour-24)
+		}
+		return "Ieri hai lavorato fino " + until + ", oggi riposati un po'."
 	}
+	if now.Weekday() == time.Monday {
+		return "Buongiorno" + you + "! Com'è andato il weekend?"
+	}
+	return ""
+}
+
+// memoryLine: saluto all'avvio per chi gli vuole bene ("" se non c'è niente da dire).
+func (st *stats) memoryLine(now time.Time, you string) string {
 	if you != "" {
 		return "Ciao" + you + "! Pronto per un'altra giornata?"
 	}

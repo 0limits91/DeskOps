@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
-	"encoding/json"
 	"image"
 	"image/png"
 	"os"
@@ -57,16 +56,11 @@ func defaultSettings() settings {
 
 func loadSettings() settings {
 	s := defaultSettings()
-	if b, err := os.ReadFile(settingsPath()); err == nil {
-		_ = json.Unmarshal(b, &s)
-	}
+	loadJSON(settingsPath(), &s)
 	return s
 }
 
-func (s settings) save() {
-	b, _ := json.MarshalIndent(s, "", "  ")
-	_ = os.WriteFile(settingsPath(), b, 0o644)
-}
+func (s settings) save() { _ = saveJSON(settingsPath(), s) }
 
 // traySync: il gioco aggiorna le spunte del menu quando un'opzione cambia da un'altra parte ("nome=1" o "nome=0";
 // per il jiggler "jig=off|always|60|120|240|18h").
@@ -104,7 +98,7 @@ func startTray(icon []byte, st settings, cmds chan<- string) {
 		runtime.LockOSThread() // il menu di Windows vuole sempre lo stesso thread
 		systray.Run(func() {
 			systray.SetIcon(icon)
-			systray.SetTooltip(appName+" (Ctrl+Alt+D per mostrarlo o nasconderlo)")
+			systray.SetTooltip(appName + " (Ctrl+Alt+D per mostrarlo o nasconderlo)")
 			checks := map[string]*systray.MenuItem{
 				"show":  systray.AddMenuItemCheckbox("Visibile", "Mostra o nascondi il DevOps (Ctrl+Alt+D)", true),
 				"pause": systray.AddMenuItemCheckbox("In pausa", "Ferma le animazioni", false),

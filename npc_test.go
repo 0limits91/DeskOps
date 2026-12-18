@@ -62,7 +62,7 @@ func TestGiorniInsiemeERicordi(t *testing.T) {
 	if !s.rollDay(d1.AddDate(0, 0, 1)) || s.Days != 2 || s.DoneToday != nil || s.Apps != nil {
 		t.Fatalf("giorno nuovo: %+v", s)
 	}
-	if got := s.memoryLine(d1.AddDate(0, 0, 1), ""); !strings.Contains(got, "fino alle 23") {
+	if got := s.morningLine(d1.AddDate(0, 0, 1), ""); !strings.Contains(got, "fino alle 23") {
 		t.Fatalf("ricordo della sera prima: %q", got)
 	}
 	if got := s.memoryLine(d1.AddDate(0, 0, 5), " Francesco"); got != "Ciao Francesco! Pronto per un'altra giornata?" {
@@ -79,5 +79,21 @@ func TestRapporto(t *testing.T) {
 	s := &stats{Affection: 0.3, Days: 4}
 	if txt := s.text(); !strings.Contains(txt, "Rapporto con te: buono") || !strings.Contains(txt, "Giorni insieme: 4") {
 		t.Fatalf("pannello: %s", txt)
+	}
+}
+
+func TestOreDopoMezzanotteContanoPerIeri(t *testing.T) {
+	s := &stats{}
+	s.noteLate(time.Date(2026, 12, 17, 23, 10, 0, 0, time.Local))
+	s.noteLate(time.Date(2026, 12, 18, 0, 30, 0, 0, time.Local)) // dopo mezzanotte: è ancora la serata del 17
+	if s.LateDay != "2026-12-17" || s.LateHour != 24 {
+		t.Fatalf("serata registrata male: %s %d", s.LateDay, s.LateHour)
+	}
+	if got := s.morningLine(time.Date(2026, 12, 18, 9, 0, 0, 0, time.Local), ""); got != "Ieri hai lavorato fino a mezzanotte, oggi riposati un po'." {
+		t.Fatalf("frase del mattino: %q", got)
+	}
+	s.noteLate(time.Date(2026, 12, 18, 14, 0, 0, 0, time.Local)) // di giorno non registra niente
+	if s.LateHour != 24 {
+		t.Fatal("di pomeriggio non deve cambiare la serata")
 	}
 }

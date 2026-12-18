@@ -123,7 +123,8 @@ var guideSections = []struct {
 		"Servizi che non rispondono: rack rosso",
 		"Disco quasi pieno: porta via gli scatoloni",
 		"RAM satura: suda",
-		"Aggiornamento automatico da GitHub (a scelta)",
+		"Aggiornamenti da GitHub: te li propone, con",
+		"   impronta SHA-256 controllata; installi tu",
 	}},
 	{"Suoni (spenti di default)", []string{
 		"Tastiera, jetpack, accesso ottenuto, atterraggio",
@@ -137,7 +138,7 @@ var guideSections = []struct {
 		"   statistiche, guida, esci",
 		"Ctrl+Alt+D: mostra o nascondi",
 		"Ctrl+Alt+J: strumenti sugli appunti",
-		"Ctrl+Shift+Q per uscire",
+		"Esci: dalla barra di sistema o dal doppio clic",
 		"Impostazioni: nome, il tuo nome, aspetto, orari, meteo,",
 		"   compleanno, pomodoro, servizi (doppio clic",
 		"   o barra di sistema)",

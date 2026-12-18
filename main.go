@@ -1,7 +1,7 @@
 // DeskOps: un DevOps che vive sopra le finestre. Si arrampica con scala e rampino, vola col jetpack,
 // "hackera" le finestre appena aperte e reagisce a quello che succede sul PC.
 // Trascinalo o lancialo col mouse, cliccalo per una battuta, doppio clic per il menu.
-// Icona nella barra di sistema per pausa, opzioni e uscita (anche Ctrl+Shift+Q).
+// Icona nella barra di sistema per pausa, opzioni e uscita (anche dal menu del doppio clic).
 package main
 
 import (
@@ -73,11 +73,13 @@ type Game struct {
 	cool            map[string]int // tick prima del quale un evento non si ripete
 	hackGranted     bool
 	guideOn         bool
-	form            *form // impostazioni aperte
-	myLook          look  // aspetto scelto nelle impostazioni
-	restart         bool  // riavviare all'uscita (aggiornamento installato)
-	repass          int   // tick in cui riapplicare il passthrough (dopo un cambio di stile della finestra)
-	buddy           *Pet  // secondo collega che a volte arriva insieme al primo
+	form            *form    // impostazioni aperte
+	myLook          look     // aspetto scelto nelle impostazioni
+	restart         bool     // riavviare all'uscita (aggiornamento installato)
+	quit            bool     // "Esci" dal menu del doppio clic
+	upd             []string // aggiornamento disponibile: tag, url dell'eseguibile, url del .sha256
+	repass          int      // tick in cui riapplicare il passthrough (dopo un cambio di stile della finestra)
+	buddy           *Pet     // secondo collega che a volte arriva insieme al primo
 	buddyV          visitor
 	colTalk         [2]string // battuta della visita in corso
 	life
@@ -97,7 +99,7 @@ func (g *Game) ready(key string, frames int) bool {
 }
 
 func (g *Game) Update() error {
-	if quitPressed() {
+	if g.quit {
 		return ebiten.Termination
 	}
 	for len(g.cmds) > 0 {
@@ -256,6 +258,13 @@ func (g *Game) command(c string) bool {
 			g.say(g.pet, c[5:], 300)
 		case strings.HasPrefix(c, "jig:"):
 			g.jigStart(c[4:])
+		case strings.HasPrefix(c, "update:"): // c'è una versione nuova: la propone, la installi tu dal menu
+			if f := strings.Split(c[7:], "\n"); len(f) == 3 {
+				g.upd = f
+				g.say(g.pet, "È uscito "+appName+" "+f[0]+"! Doppio clic su di me → Installa aggiornamento.", 300)
+			}
+		case strings.HasPrefix(c, "updatefail:"):
+			g.say(g.pet, "Aggiornamento non riuscito: "+c[11:], 300)
 		case strings.HasPrefix(c, "updated:"): // aggiornamento installato: riavvia con la versione nuova
 			g.say(g.pet, "Aggiornato alla "+c[8:]+"! Riavvio...", 200)
 			g.restart = true
@@ -837,10 +846,18 @@ func (g *Game) openMenu(x, y float64) {
 			g.say(p, "Promemoria cancellati.", 100)
 		}})
 	}
+	if u := g.upd; u != nil {
+		g.menu.items = append(g.menu.items, menuItem{"Installa aggiornamento " + u[0], func() {
+			g.upd = nil
+			g.say(p, "Scarico e controllo l'aggiornamento...", 200)
+			applyUpdate(g.cmds, u[0], u[1], u[2])
+		}})
+	}
 	g.menu.items = append(g.menu.items,
 		menuItem{"Statistiche e obiettivi", func() { g.statsUntil = g.tick + 60*30 }},
 		menuItem{"Impostazioni", g.openSettings},
-		menuItem{"Guida alle funzionalità", func() { g.guideOn = true }})
+		menuItem{"Guida alle funzionalità", func() { g.guideOn = true }},
+		menuItem{"Esci", func() { g.quit = true }})
 }
 
 func (g *Game) Layout(ow, oh int) (int, int) {

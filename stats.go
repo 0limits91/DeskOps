@@ -92,18 +92,37 @@ func statsPath() string {
 
 func loadStats() *stats {
 	s := &stats{}
-	if b, err := os.ReadFile(statsPath()); err == nil {
-		_ = json.Unmarshal(b, s)
-	}
+	loadJSON(statsPath(), s)
 	return s
 }
 
 func (s *stats) save() {
 	s.LastSeen = time.Now()
-	b, _ := json.MarshalIndent(s, "", "  ")
-	tmp := statsPath() + ".tmp" // scrittura atomica: un crash a metà non azzera le statistiche
-	if os.WriteFile(tmp, b, 0o644) == nil {
-		_ = os.Rename(tmp, statsPath())
+	_ = saveJSON(statsPath(), s)
+}
+
+// saveJSON scrive in un file temporaneo e poi lo rinomina: un crash a metà non lascia il file troncato.
+func saveJSON(path string, v any) error {
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+// loadJSON legge path in v; un file illeggibile viene messo da parte (.rotto) invece di essere
+// sovrascritto al salvataggio successivo, così si può ancora recuperare.
+func loadJSON(path string, v any) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	if json.Unmarshal(b, v) != nil {
+		_ = os.Rename(path, path+".rotto")
 	}
 }
 
