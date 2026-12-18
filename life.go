@@ -161,6 +161,7 @@ func (g *Game) lifeTick() {
 		g.say(p, "Obiettivo sbloccato: "+a.name+"!", 240)
 		g.feel(0.2)
 		g.confetti(p.X, p.Y-60*s)
+		g.photo(a.name)
 	}
 	if g.tick%(60*30) == 0 {
 		l.st.save()
@@ -182,6 +183,16 @@ func (g *Game) lifeTick() {
 	}
 	if l.lastCoffee >= 0 && g.tick-l.lastCoffee < 60*60*60 {
 		e += 0.4
+	}
+	switch night := l.st.Traits.Night; { // carattere: il nottambulo carbura la sera, il mattiniero la mattina
+	case night && h >= 18 && h < 24:
+		e += 0.35
+	case night && h >= 7 && h < 11:
+		e -= 0.25
+	case !night && h >= 7 && h < 10:
+		e += 0.2
+	case !night && h >= 19:
+		e -= 0.15
 	}
 	p.Energy = clamp(e, 0, 1)
 	if p.Energy < 0.45 && p.Free() && g.ready("yawn", 60*120) {

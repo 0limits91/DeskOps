@@ -199,6 +199,7 @@ type pose struct {
 	mood           int // 1 contento, -1 preoccupato
 	sleep          bool
 	tired, yawn    bool
+	drowsy         bool // palpebre a metà (sonno)
 	w              wear // vestiti di stagione (solo il DevOps, non il collega)
 }
 
@@ -262,6 +263,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	g.drawParticles(screen)
 	g.drawProps(screen)
 	g.drawCorner(screen)
+	g.drawVivo(screen)
 	if b := g.buddy; b != nil {
 		g.cur, g.look = b, g.buddyV.look
 		g.drawPet(screen)
@@ -281,6 +283,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	g.drawStats(screen)
 	g.drawGuide(screen)
 	g.drawForm(screen)
+	g.capturePhoto(screen)
 }
 
 // drawPet disegna g.cur con l'aspetto g.look.
@@ -406,6 +409,11 @@ func (g *Game) drawPet(screen *ebiten.Image) {
 			ps = stand()
 			ps.rf = pt2{4, 0}
 			ps.rh, ps.lh = pt2{12 + 2*math.Sin(f*0.13), -46 + 3*math.Sin(f*0.21)}, pt2{-4, -26}
+		case actMop: // piegato a strofinare per terra con lo straccio
+			ps = stand()
+			ps.hip.y += 5
+			ps.lf, ps.rf, ps.lean = pt2{-5, 0}, pt2{5, 0}, 5
+			ps.rh, ps.lh = pt2{13 + 3*math.Sin(f*0.25), -3}, pt2{6, -10}
 		case actRead: // legge un libro
 			ps = stand()
 			ps.lh, ps.rh = pt2{6, -35}, pt2{9, -35}
@@ -497,7 +505,25 @@ func (g *Game) drawPet(screen *ebiten.Image) {
 			ps.hip.y += 0.6
 		}
 		ps.tired = p.Energy < 0.45
+		ps.drowsy = g.st.Needs.Sleepy > 0.7
 		ps.yawn = g.tick < g.yawnUntil
+		if p.St == walking && !p.Carry && p.FidT == 0 && p.Speed > 0.3*s { // l'umore si vede nel passo
+			u := math.Mod(p.Dist/s/26, 1)
+			switch {
+			case g.angry(): // pestoni, busto in avanti
+				ps.lean += 1.6
+				ps.mood = -1
+			case g.mood < -0.2: // giù di morale: spalle basse, braccia molli
+				ps.lean += 2.2
+				ps.hip.y += 1
+				ps.lh.x *= 0.4
+				ps.rh.x *= 0.4
+			case g.mood > 0.5: // contento: passo saltellante
+				ps.hip.y -= math.Abs(math.Sin(2*math.Pi*u)) * 1.8
+				ps.lh.y -= 1.5
+				ps.rh.y -= 1.5
+			}
+		}
 		if g.grudge() && ps.mood == 0 && (p.St == walking || p.St == idle) {
 			ps.mood = -1
 		}
@@ -544,6 +570,12 @@ func (g *Game) drawPet(screen *ebiten.Image) {
 		case fidPetCat: // accovacciato, la mano che passa sulla schiena del gatto
 			ps.hip, ps.lf, ps.rf, ps.knee = pt2{-2, -15}, pt2{-7, 0}, pt2{5, 0}, kneeFwd
 			ps.rh, ps.lh, ps.lean, ps.mood = pt2{11 + 3*math.Sin(f*0.12), -12}, pt2{1, -16}, 3, 1
+		case fidBelly: // mano sulla pancia
+			ps.lh, ps.rh, ps.mood = pt2{3, -29}, pt2{6, -27 + 0.6*math.Sin(f*0.3)}, -1
+		case fidTap: // tamburella con le dita sul fianco
+			ps.rh = pt2{8, -23 + 1.2*math.Abs(math.Sin(f*0.6))}
+		case fidPose: // in posa: braccia in alto a V
+			ps.lh, ps.rh, ps.mood = pt2{-10, -62}, pt2{10, -62}, 1
 		case fidEars: // si tappa le orecchie
 			ps.lh, ps.rh, ps.mood = pt2{-3.5, -51}, pt2{6.5, -51}, -1
 		}
@@ -796,6 +828,10 @@ func (g *Game) drawHead(d drawer, ps pose, hd pt2) {
 				}
 			}
 			d.circle(hd.x+x+ox, hd.y+oy, 0.65, outline)
+			if ps.drowsy { // palpebra a metà
+				d.poly(1.1, skin, at(pt2{x - 0.9, -0.5}, pt2{x + 1.2, -0.5})...)
+				d.poly(0.5, outline, at(pt2{x - 0.8, 0.1}, pt2{x + 1.1, 0.1})...)
+			}
 		}
 	}
 	if g.look.glasses {
@@ -871,6 +907,9 @@ func (g *Game) drawBehind(d drawer, ps pose) {
 
 func (g *Game) drawProp(d drawer, ps pose, f float64) {
 	p := g.cur
+	if p == g.colleague && g.colCake && g.colPhase == 1 {
+		g.drawCake(d, f)
+	}
 	if p == g.pet && p.St == idle {
 		if g.days.halloween {
 			g.drawPumpkin(d)
@@ -931,6 +970,10 @@ func (g *Game) drawProp(d drawer, ps pose, f float64) {
 		g.drawCan(d, ps.rh, f)
 	case p.Act == actBoard:
 		two(d, func(d drawer) { d.rect(ps.rh.x-0.6, ps.rh.y-3, ps.rh.x+0.6, ps.rh.y+0.5, ledRed) }) // pennarello
+	case p.Act == actMop:
+		two(d, func(d drawer) {
+			d.fill(color.RGBA{0x5B, 0x8F, 0xC9, 0xff}, pt2{ps.rh.x - 3, ps.rh.y - 1}, pt2{ps.rh.x + 4, ps.rh.y - 1.5}, pt2{ps.rh.x + 4, ps.rh.y + 2.5}, pt2{ps.rh.x - 3, ps.rh.y + 2.5})
+		})
 	case p.Act == actRead:
 		two(d, func(d drawer) {
 			d.fill(color.RGBA{0x2F, 0x4E, 0x8C, 0xff}, pt2{4, -41}, pt2{11, -42}, pt2{11, -32}, pt2{4, -31})
@@ -1520,20 +1563,14 @@ func (g *Game) drawCorner(screen *ebiten.Image) {
 		d := drawer{dst: screen, fx: g.cornerPos(it.kind), fy: y, s: s, m: 1}
 		switch it.kind {
 		case cornerPlant:
-			two(d, func(d drawer) {
-				d.fill(color.RGBA{0xB8, 0x5C, 0x38, 0xff}, pt2{-5, -9}, pt2{5, -9}, pt2{4, 0}, pt2{-4, 0})
-				for _, a := range []float64{-0.9, -0.4, 0, 0.45, 0.9} {
-					d.poly(2, color.RGBA{0x3E, 0x8E, 0x5A, 0xff}, pt2{0, -9}, pt2{9 * math.Sin(a), -9 - 12*math.Cos(a)})
-				}
-			})
+			g.drawPlant(d)
 		case cornerBoard:
 			two(d, func(d drawer) {
 				d.rect(-13, -52, 13, -30, white)
 				d.poly(1.2, metalDk, pt2{-11, -30}, pt2{-14, 0})
 				d.poly(1.2, metalDk, pt2{11, -30}, pt2{14, 0})
 			})
-			d.poly(0.8, ledRed, pt2{-9, -46}, pt2{-3, -40}, pt2{3, -44}, pt2{9, -38}) // grafico che sale... quasi
-			d.poly(0.8, color.RGBA{0x3B, 0x82, 0xF6, 0xff}, pt2{-9, -35}, pt2{2, -35})
+			g.drawBoard(d) // si riempie durante la settimana
 		case cornerCoffee:
 			two(d, func(d drawer) {
 				d.rect(-7, -28, 7, 0, dark)

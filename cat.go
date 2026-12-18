@@ -1,8 +1,10 @@
 package main
 
 import (
+	"fmt"
 	"image/color"
 	"math"
+	"time"
 )
 
 // cat: il gatto dell'ufficio. Sta vicino al DevOps: gironzola, si siede, dorme accanto a lui,
@@ -25,7 +27,13 @@ type cat struct {
 	begSay      bool
 	word        string // verso scritto accanto al gatto ("Miao?", "Prrr...")
 	wordT       int
-	replyAt     int // frame in cui lui risponde al gatto che chiede il panino
+	replyAt     int     // frame in cui lui risponde al gatto che chiede il panino
+	napID       uintptr // finestra "calda" (quella in uso) dove va a fare il pisolino
+	napX        float64 // punto della finestra dove dormire, relativo al bordo sinistro
+	napUntil    int
+	hungry      bool // ora della pappa: lo segue miagolando finché non mangia
+	knocked     bool // ha appena buttato giù la penna (per la reazione di lui)
+	bowlX       float64
 }
 
 const (
@@ -40,6 +48,9 @@ const (
 	catRub    // si struscia sulle sue gambe
 	catPurr   // si fa accarezzare e fa le fusa
 	catBeg    // seduto davanti a lui, chiede un pezzetto del panino
+	catFlee   // spaventato: scappa di corsa
+	catEat    // mangia dalla ciotola
+	catPaw    // allunga la zampa e butta giù qualcosa dal bordo
 )
 
 // surf: una superficie su cui si cammina (il pavimento ha id 0 e copre tutto lo schermo).
@@ -126,6 +137,17 @@ func (c *cat) jump(w *World, d surf, tx float64) {
 	}
 }
 
+// goal: dove vuole andare: da lui, oppure sulla finestra calda per il pisolino.
+func (c *cat) goal(w *World, p *Pet) (id uintptr, x float64, nap bool) {
+	if c.napID != 0 {
+		if r, _, ok := w.find(c.napID); ok && c.frame < c.napUntil {
+			return c.napID, r.L + c.napX, true
+		}
+		c.napID = 0
+	}
+	return p.On, p.X, false
+}
+
 func (c *cat) update(w *World, p *Pet) {
 	s := w.S
 	c.frame++
@@ -152,8 +174,9 @@ func (c *cat) update(w *World, p *Pet) {
 	case catCrouch:
 		if c.timer--; c.timer <= 0 {
 			a, _ := c.surface(w, c.on, c.X)
-			t, _ := c.surface(w, p.On, p.X)
-			_, d, landX := c.plan(w, a, t, p.X)
+			gid, gx, _ := c.goal(w, p)
+			t, _ := c.surface(w, gid, gx)
+			_, d, landX := c.plan(w, a, t, gx)
 			c.jump(w, d, landX)
 		}
 		return
@@ -165,6 +188,30 @@ func (c *cat) update(w *World, p *Pet) {
 	case catPurr: // resta lì finché lui lo accarezza
 		c.Y, c.Dir = p.Y, math.Copysign(1, p.X-c.X)
 		if c.timer--; c.timer <= 0 || p.Fidget != fidPetCat || p.FidT <= 0 {
+			c.st, c.timer = catSit, 200
+		}
+		return
+	case catFlee: // scappa dal lato opposto a lui, senza uscire dalla superficie
+		a, _ := c.surface(w, c.on, c.X)
+		c.X = clamp(c.X+c.Dir*3.2*s, a.L+6*s, a.R-6*s)
+		if c.timer--; c.timer <= 0 {
+			c.st, c.timer = catSit, 240
+		}
+		return
+	case catEat:
+		c.X = c.bowlX - c.Dir*7*s
+		if c.frame%90 == 0 {
+			c.word, c.wordT = "Gnam gnam", 70
+		}
+		if c.timer--; c.timer <= 0 {
+			c.st, c.timer, c.hungry = catSit, 300, false
+			c.word, c.wordT = "Purr...", 120
+		}
+		return
+	case catPaw:
+		if c.timer--; c.timer == 20 {
+			c.knocked = true
+		} else if c.timer <= 0 {
 			c.st, c.timer = catSit, 200
 		}
 		return
@@ -199,15 +246,25 @@ func (c *cat) update(w *World, p *Pet) {
 		return
 	}
 	c.Y = a.Y
-	busy := p.St != walking && p.St != idle // si sta arrampicando, vola, cade...: lo aspetta
-	if !busy && c.on != p.On {
-		t, ok := c.surface(w, p.On, p.X)
+	gid, gx, nap := c.goal(w, p)
+	busy := !nap && p.St != walking && p.St != idle // si sta arrampicando, vola, cade...: lo aspetta
+	if nap && c.on == gid {                         // sulla finestra calda: ci va sopra e dorme
+		if math.Abs(c.X-gx) > 4*s {
+			c.st, c.Dir = catWalk, math.Copysign(1, gx-c.X)
+			c.X += c.Dir * math.Min(0.9*s, math.Abs(gx-c.X))
+		} else if c.st != catSleep {
+			c.st, c.timer = catSleep, c.napUntil-c.frame
+		}
+		return
+	}
+	if !busy && c.on != gid {
+		t, ok := c.surface(w, gid, gx)
 		if ok {
-			lx, _, _ := c.plan(w, a, t, p.X)
+			lx, _, _ := c.plan(w, a, t, gx)
 			c.lx = lx
 			if math.Abs(c.X-lx) < 2.5*s {
 				c.st, c.timer, c.X = catCrouch, 9, lx
-				c.Dir = math.Copysign(1, p.X-c.X)
+				c.Dir = math.Copysign(1, gx-c.X)
 				return
 			}
 			c.st, c.Dir = catTrot, math.Copysign(1, lx-c.X)
@@ -261,6 +318,11 @@ func (c *cat) update(w *World, p *Pet) {
 			c.Dir = math.Copysign(1, p.X+float64(n-7)*30*s-c.X)
 		}
 	}
+	if c.st == catWalk && c.on != 0 && c.frame%(60*45) == 0 && (c.X < l+14*s || c.X > r-14*s) {
+		c.st, c.timer = catPaw, 45 // sul bordo della finestra: zampata a qualcosa che c'era sopra
+		c.Dir = math.Copysign(1, (l+r)/2-c.X) * -1
+		return
+	}
 	if c.st == catWalk {
 		c.X += c.Dir * 0.7 * s
 		if c.X < l+8*s || c.X > r-8*s || math.Abs(c.X-p.X) > 150*s {
@@ -300,14 +362,14 @@ func (g *Game) paintCat(d drawer) {
 		}
 		return
 	}
-	sit := c.st == catSit || c.st == catPurr || c.st == catBeg
-	walk := c.st == catWalk || c.st == catTrot || c.st == catRub
+	sit := c.st == catSit || c.st == catPurr || c.st == catBeg || c.st == catPaw || c.st == catEat
+	walk := c.st == catWalk || c.st == catTrot || c.st == catRub || c.st == catFlee
 	squat := c.st == catCrouch || c.st == catLand
 	if squat { // accucciato: corpo più basso, zampe piegate
 		d.fy += 2.2 * d.s
 	}
 	speed := 0.35
-	if c.st == catTrot {
+	if c.st == catTrot || c.st == catFlee {
 		speed = 0.6
 	}
 	legs := []float64{-5, -3, 3.5, 5.5}
@@ -349,6 +411,11 @@ func (g *Game) paintCat(d drawer) {
 	switch {
 	case c.st == catBeg: // testa alta verso di lui
 		hx, hy = 2.5, -14.5
+	case c.st == catEat: // testa giù nella ciotola
+		hx, hy = 5.5, -7
+	case c.st == catPaw:
+		two(d, func(d drawer) { d.poly(1.5, fur, pt2{2, -8}, pt2{6, -11 + 2*math.Sin(f*0.5)}, pt2{9, -12}) }) // zampa allungata
+		hx, hy = 1.5, -12.5
 	case sit:
 		hx, hy = 1.5, -12.5
 	}
@@ -378,6 +445,41 @@ func (g *Game) catPlay() {
 		if c.st == catBeg {
 			g.say(p, pick(p, "Va bene, un pezzetto di salame. Solo uno!", "Quegli occhioni... tieni.", "Non dire niente al veterinario."), 160)
 			c.word, c.wordT = "Gnam!", 90
+		}
+	}
+	if c.knocked { // ha buttato giù qualcosa dal bordo della finestra
+		c.knocked = false
+		g.parts = append(g.parts, particle{x: c.X + c.Dir*10*s, y: c.Y - 3*s, vx: c.Dir * 1.2 * s, vy: -1.5 * s, ay: 0.3 * s,
+			life: 90, r0: 1.6 * s, r1: 1.6 * s, c: color.RGBA{0x3B, 0x82, 0xF6, 0xff}, box: true})
+		c.word, c.wordT = "*tic*", 60
+		if p.Free() && math.Abs(c.X-p.X) < 400*s {
+			g.say(p, pick(p, "Ehi! Era la mia penna preferita!", "Micio, la forza di gravità la conosciamo già.", "Perché lo fai?!"), 140)
+		}
+	}
+	// pappa a orari fissi: lo segue miagolando finché lui non riempie la ciotola
+	now := time.Now()
+	for _, h := range []int{8, 13, 18} {
+		key := fmt.Sprintf("gatto-%d", h)
+		if now.Hour() == h && !g.st.doneToday(key) && c.napID == 0 {
+			g.st.DoneToday = append(g.st.DoneToday, key)
+			c.hungry = true
+		}
+	}
+	if c.hungry && c.st != catEat && c.frame%240 == 0 {
+		c.word, c.wordT = "Miao! Miao!", 100
+	}
+	if c.hungry && c.st != catEat && c.on == p.On && math.Abs(c.X-p.X) < 50*s && p.Free() && p.StartFidget(fidPetCat, 140) {
+		c.st, c.timer, c.bowlX = catEat, 60*20, p.X+p.Dir*22*s
+		c.Dir = math.Copysign(1, c.bowlX-c.X)
+		c.X = c.bowlX - c.Dir*7*s
+		g.say(p, pick(p, "Ecco la pappa, signore dell'ufficio.", "Croccantini serviti!", "Ok ok, ho capito: è ora."), 140)
+	}
+	// pisolino sulla finestra "calda", quella su cui stai lavorando
+	if c.napID == 0 && !c.hungry && c.frame%(60*90) == 0 && (c.st == catSit || c.st == catSleep) {
+		fg := foregroundWindow()
+		if r, idx, ok := g.world.find(fg); ok && fg != p.On && !r.Occluder && r.R-r.L > 120*s && !g.world.covered(idx, (r.L+r.R)/2, r.T-2) {
+			c.napID, c.napX, c.napUntil = fg, (r.R-r.L)*(0.3+0.4*float64(c.frame%7)/7), c.frame+60*60*4
+			c.word, c.wordT = "Prrr (al calduccio)", 150
 		}
 	}
 	near := c.on == p.On && math.Abs(c.X-p.X) < 60*s && (c.st == catSit || c.st == catRub || c.st == catWalk)

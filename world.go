@@ -132,6 +132,7 @@ const (
 	actWater          // annaffia la pianta dell'angolo ufficio
 	actBoard          // scrive alla lavagna
 	actRead           // legge un libro della libreria
+	actMop            // pulisce il caffè rovesciato
 )
 
 // gesti di contorno, mentre cammina o sta in piedi
@@ -147,6 +148,9 @@ const (
 	fidShh    // dito sulle labbra
 	fidEars   // si tappa le orecchie
 	fidPetCat // si accovaccia ad accarezzare il gatto
+	fidBelly  // mano sulla pancia che brontola
+	fidTap    // tamburella con le dita (si annoia)
+	fidPose   // in posa per la foto ricordo
 )
 
 // carichi portati camminando
@@ -210,6 +214,7 @@ type Pet struct {
 	Dizzy               int     // frame di capogiro rimasti (dopo essere stato scosso)
 	Closed              bool    // la finestra su cui stava è sparita; lo azzera chi lo legge
 	Mood                float64 // -1 di pessimo umore, 1 felice
+	Sleepy              float64 // sonno (dai bisogni): rallenta il passo
 	Load                int     // cosa porta quando Carry è vero
 	Fidget              int     // gesto di contorno in corso
 	FidT                int
@@ -511,6 +516,7 @@ func (p *Pet) Update(w *World) {
 		}
 		if p.St == walking && p.Wave == 0 && p.FidT == 0 {
 			target = (0.75 + 0.4*p.Energy) * (0.92 + 0.12*p.Mood) * 1.2 * s
+			target *= 1 - 0.3*clamp((p.Sleepy-0.6)/0.4, 0, 1) // assonnato: passo lento
 			if p.Carry {
 				target = 0.8 * s
 			}

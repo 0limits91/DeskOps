@@ -92,12 +92,26 @@ comprese.
 - **Ricordi:** "Ieri hai lavorato fino a mezzanotte, oggi riposati un po'." · "È la terza volta che torni
   su Excel stamattina."
 - **Colleghi con carattere:** Fabrizio l'architetto, Andrea, Giulia la PM, Marco del QA e Luca dei sistemi
-  (che inciampa sempre nel cavo). Hanno battute proprie e lui ha simpatie e antipatie. A volte passano in
-  due a spettegolare.
+  (che inciampa sempre nel cavo). Fanno veri dialoghi, che cambiano con la simpatia: con Fabrizio scherza,
+  con Marco discute. Festeggiano i compleanni con la torta, mandano cartoline dalle ferie e il venerdì si
+  pranza tutti insieme.
 - **Il gatto dell'ufficio:** lo segue, lo raggiunge saltando tra le finestre, gli si struscia sulle gambe,
-  fa le fusa e a pranzo chiede un pezzetto di panino.
+  fa le fusa e a pranzo chiede un pezzetto di panino. Vuole la pappa alle 8, alle 13 e alle 18, butta giù
+  la penna dal bordo delle finestre e dorme sulla finestra su cui stai lavorando.
 - **Angolo ufficio:** pianta, lavagna, macchinetta del caffè e libreria arrivano con i giorni passati
-  insieme, e lui li usa.
+  insieme, e lui li usa. La pianta cresce se la annaffia e appassisce se se ne dimentica; la lavagna si
+  riempie durante la settimana e il lunedì si cancella.
+- **Carattere suo:** al primo avvio diventa nottambulo o mattiniero, ordinato o disordinato, chiacchierone o
+  silenzioso. Cambiano energia, battute e quanto spesso combina guai.
+- **Si vede come sta:** pancia che brontola, palpebre a metà e passo lento quando ha sonno, dita che
+  tamburellano quando si annoia. Se è contento saltella e fischietta, se è giù cammina a spalle basse, se è
+  arrabbiato pesta i piedi.
+- **Reazioni a catena:** inciampa, il gatto scappa spaventato e lui lo rincorre; il caffè finisce per terra e
+  va a prendere lo straccio.
+- **Ti cerca:** se non lo saluti da ore viene a bussare; se lo ignori per giorni, la prima volta te lo fa
+  notare. Impara le tue pause ("Di solito verso le 16 fai pausa") e le tue serate lunghe.
+- **Ricordi:** biglietti dopo una settimana, un mese, cento giorni. Ogni obiettivo sbloccato diventa una foto
+  ricordo in posa, salvata in `ricordi/` (dentro c'è solo lui: le tue finestre no).
 
 </details>
 
@@ -137,6 +151,8 @@ comprese.
 |---|---|
 | Menu delle azioni | Doppio clic sul personaggio |
 | Saluto e battuta | Clic sul personaggio |
+| Pallina da calciare | Doppio clic → Lancia la pallina, poi clicca la pallina |
+| Post-it su una finestra | Copia un testo, doppio clic → Post-it sulla finestra (clic sul post-it per staccarlo) |
 | Mostra o nascondi | `Ctrl+Alt+D` |
 | Strumenti sugli appunti | `Ctrl+Alt+J` |
 | Opzioni, impostazioni, statistiche, guida | Icona nella barra di sistema |
@@ -177,6 +193,8 @@ go test ./...
 | `world.go` | Fisica e movimenti: finestre, scale, rampino, jetpack, paracadute |
 | `draw.go` | Il personaggio disegnato a vettori, pose e oggetti |
 | `npc.go` | Bisogni, giornata, rapporto, ricordi, angolo ufficio |
+| `vivo.go` | Carattere, umore nel passo, reazioni a catena, abitudini, pallina, post-it, foto ricordo |
+| `colleghi.go` | Dialoghi e ricorrenze dei colleghi |
 | `cat.go` | Il gatto: percorso a tappe e interazioni |
 | `life.go`, `alive.go` | Umore, energia, reazioni alle app e al calendario |
 | `tools.go`, `clip.go` | Jiggler, pomodoro, timer, promemoria, appunti |

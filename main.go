@@ -81,9 +81,16 @@ type Game struct {
 	repass          int      // tick in cui riapplicare il passthrough (dopo un cambio di stile della finestra)
 	buddy           *Pet     // secondo collega che a volte arriva insieme al primo
 	buddyV          visitor
-	colTalk         [2]string // battuta della visita in corso
+	colScript       []line // battute della visita in corso
+	colIdx          int
+	colLines        []string // il dialogo scelto per la visita
+	holiday         string   // collega in ferie oggi (ha mandato la cartolina)
+	holidayDay      string
+	colCake         bool // compleanno del collega: porta la torta
+	colLunch        bool // pranzo di gruppo del venerdì
 	life
 	npc
+	vivo
 	alive
 	tools
 }
@@ -144,6 +151,7 @@ func (g *Game) Update() error {
 	g.lifeTick()
 	g.aliveTick()
 	g.npcTick()
+	g.vivoTick()
 	p := g.pet
 	if g.set.Hack && g.pending != 0 && p.StartHack(g.pending, &g.world) {
 		g.pending = 0
@@ -173,6 +181,9 @@ func (g *Game) start() {
 	icon.ReadPixels(rgba.Pix)
 	startTray(ico(rgba), g.set, g.cmds)
 	g.startLife()
+	if t := g.st.LastTouch; !t.IsZero() {
+		g.absentDays = int(time.Since(t).Hours() / 24)
+	}
 	g.startAlive()
 	g.poll.svc.set(g.set.Services)
 	updateRepo.Store(g.set.UpdateRepo)
@@ -241,6 +252,7 @@ func (g *Game) command(c string) bool {
 	case "stats":
 		g.hidden, g.statsUntil = false, g.tick+60*30
 	case "call":
+		g.touch()
 		g.hidden, g.paused = false, false
 		syncTray("show", true)
 		syncTray("pause", false)
@@ -263,6 +275,8 @@ func (g *Game) command(c string) bool {
 				g.upd = f
 				g.say(g.pet, "È uscito "+appName+" "+f[0]+"! Doppio clic su di me → Installa aggiornamento.", 300)
 			}
+		case strings.HasPrefix(c, "sticky:"):
+			g.stickyCmd(c[7:])
 		case strings.HasPrefix(c, "updatefail:"):
 			g.say(g.pet, "Aggiornamento non riuscito: "+c[11:], 300)
 		case strings.HasPrefix(c, "updated:"): // aggiornamento installato: riavvia con la versione nuova
@@ -416,7 +430,7 @@ func (g *Game) sensors() {
 	}
 	g.lastHour = h
 	// pensieri ogni tanto
-	if g.tick%(60*40) == 0 && p.Free() && p.rng.Intn(3) == 0 {
+	if g.tick%(60*40) == 0 && p.Free() && p.rng.Intn(g.talkOdds()) == 0 {
 		g.say(p, g.thought(), 200)
 	}
 }
@@ -506,32 +520,47 @@ func (g *Game) confetti(x, y float64) {
 // visitor: un collega che passa a trovarlo, con il suo carattere.
 type visitor struct {
 	name   string
-	talks  [][2]string // domanda del collega e risposta del DevOps
+	talks  [][]string // dialoghi: le battute pari sono del collega, le dispari del DevOps
 	look   look
 	trip   bool    // inciampa nel cavo arrivando
 	warmth float64 // quanto la visita fa crescere la simpatia del DevOps per lui
 	gossip string  // cosa racconta a un altro collega quando arrivano in due
 	grumpy bool    // risponde ai pettegolezzi brontolando
+	bday   string  // compleanno "MM-GG" (vuoto se non lo sappiamo)
+	trips  []string
 }
 
 // Fabrizio e Andrea sono i colleghi veri (caratteri simpatici); Giulia, Marco e Luca sono di fantasia.
 var visitors = []visitor{
 	{name: "Fabrizio (Architetto)", look: archLook, warmth: 0.1, gossip: "Ho visto la nuova pipeline: pulitissima, complimenti a tutti.",
-		talks: [][2]string{{"Disegniamo l'architettura alla lavagna?", "Solo se poi la implementi tu."}, {"Questo microservizio si può semplificare.", "Lo sapevo che l'avresti detto."},
-			{"Ho portato i cornetti per il team.", "Fabrizio for president."}}},
+		trips: []string{"Lisbona", "le Dolomiti"}, talks: [][]string{
+			{"Disegniamo l'architettura alla lavagna?", "Solo se poi la implementi tu.", "Affare fatto: io disegno, tu deployi.", "Ah ecco, lo sapevo."},
+			{"Questo microservizio si può semplificare.", "Lo sapevo che l'avresti detto.", "Tre servizi per salvare un'email sono tantini.", "Va bene, va bene: lo faccio diventare uno."},
+			{"Ho portato i cornetti per il team.", "Fabrizio for president.", "Quello alla crema è prenotato da Andrea.", "Allora prendo quello al pistacchio. Due."}}},
 	{name: "Andrea", look: colleagueLook, warmth: 0.12, gossip: "Hai sentito? Giulia vuole rilasciare di venerdì.",
-		talks: [][2]string{{"Hai un minuto?", "Per te sempre. Cioè no."}, {"Andiamo a pranzo insieme dopo?", "Solo se offri tu."},
-			{"Ti ho portato un caffè.", "Sei il mio collega preferito, ufficialmente."}}},
-	{name: "Giulia (PM)", look: pmLook, warmth: 0.02, gossip: "Marco ha aperto altri dodici ticket, uno per ogni pixel.",
-		talks: [][2]string{{"Mi fai una stima veloce?", "Due settimane. Forse tre. Diciamo sei."}, {"Possiamo rilasciare venerdì?", "Di venerdì? Mai di venerdì."},
-			{"Il cliente vuole solo un piccolo cambiamento.", "Quelli piccoli sono i peggiori."}}},
-	{name: "Marco (QA)", look: qaLook, warmth: -0.04, gossip: "Luca ha staccato di nuovo un cavo in sala server.",
-		talks: [][2]string{{"Ho trovato un bug... anzi dodici.", "Non è un bug, è una feature!"}, {"In staging non funziona niente.", "In produzione invece va? Ah, no."},
-			{"Hai scritto i test, vero?", "Certo. Nella mia testa."}}},
-	{name: "Luca (Sistemi)", look: sysLook, trip: true, warmth: -0.08, grumpy: true, gossip: "Marco ha finito di nuovo tutto il caffè.",
-		talks: [][2]string{{"Chi ha lasciato questo cavo qui?!", "Era il cavo del server di produzione..."}, {"Il condizionatore della sala server è rotto.", "Allora oggi deploy in costume da bagno."},
-			{"Chi ha riempito il disco di log?", "Non guardare me. Guarda il logger."}}},
+		trips: []string{"Barcellona", "la Sardegna"}, talks: [][]string{
+			{"Hai un minuto?", "Per te sempre. Cioè no.", "Due secondi: mi serve un parere sulla pipeline.", "Va bene, ma il caffè lo offri tu."},
+			{"Andiamo a pranzo insieme dopo?", "Solo se offri tu.", "Offro io se mi sistemi il deploy.", "Affare. Pizza o kebab?", "Kebab, ovvio."},
+			{"Ti ho portato un caffè.", "Sei il mio collega preferito, ufficialmente.", "Lo dici a tutti.", "Solo a chi porta il caffè."}}},
+	{name: "Giulia (PM)", look: pmLook, warmth: 0.02, gossip: "Marco ha aperto altri dodici ticket, uno per ogni pixel.", bday: "09-09",
+		trips: []string{"Parigi"}, talks: [][]string{
+			{"Mi fai una stima veloce?", "Due settimane. Forse tre. Diciamo sei.", "Il cliente la vuole per venerdì.", "Quale venerdì? Del prossimo anno?"},
+			{"Possiamo rilasciare venerdì?", "Di venerdì? Mai di venerdì.", "Ma è solo un piccolo cambiamento!", "È sempre solo un piccolo cambiamento."},
+			{"Il cliente vuole solo un piccolo cambiamento.", "Quelli piccoli sono i peggiori.", "Deve cambiare il colore del pulsante.", "E il database. E l'architettura. Lo so già."}}},
+	{name: "Marco (QA)", look: qaLook, warmth: -0.04, gossip: "Luca ha staccato di nuovo un cavo in sala server.", bday: "11-02",
+		trips: []string{"Amsterdam"}, talks: [][]string{
+			{"Ho trovato un bug... anzi dodici.", "Non è un bug, è una feature!", "Il pulsante Salva cancella tutto.", "Ok, quello forse è un bug.", "Ticket aperto. Priorità altissima."},
+			{"In staging non funziona niente.", "In produzione invece va? Ah, no.", "Hai fatto i test prima del merge?", "Li ha fatti la pipeline. Credo."},
+			{"Hai scritto i test, vero?", "Certo. Nella mia testa.", "La copertura è al 3%.", "Il 3% più importante, però."}}},
+	{name: "Luca (Sistemi)", look: sysLook, trip: true, warmth: -0.08, grumpy: true, gossip: "Marco ha finito di nuovo tutto il caffè.", bday: "01-27",
+		trips: []string{"la Norvegia"}, talks: [][]string{
+			{"Chi ha lasciato questo cavo qui?!", "Era il cavo del server di produzione...", "Ah. Allora rimettilo. Subito.", "Fatto. Nessuno ha visto niente, vero?"},
+			{"Il condizionatore della sala server è rotto.", "Allora oggi deploy in costume da bagno.", "Non è divertente: ci sono 38 gradi.", "Porto un ventilatore. E un gelato."},
+			{"Chi ha riempito il disco di log?", "Non guardare me. Guarda il logger.", "Il logger l'hai configurato tu.", "...ruoto i log. Adesso."}}},
 }
+
+// holidaySpots: dove va in ferie chi non ha una meta sua.
+var holidaySpots = []string{"Roma", "Napoli", "Londra", "Berlino"}
 
 func (v visitor) short() string { return strings.Fields(v.name)[0] }
 
@@ -540,22 +569,17 @@ func (g *Game) updateColleague() {
 	p, w, s := g.pet, &g.world, g.world.S
 	c := g.colleague
 	if c == nil {
-		if g.tick >= g.colNext && p.Free() && p.On == 0 {
-			i := p.rng.Intn(len(visitors))
-			g.visitor = visitors[i]
-			_, l, r := w.floor(p.X)
-			c = NewPet(l-25*s, 99)
-			c.Dir = 1
-			if p.X-l < r-p.X { // entra dal lato più lontano
-				c.X, c.Dir = r+25*s, -1
-			}
-			c.Face, c.St, c.Act = c.Dir, walking, actCoffee // in piedi con la tazza mentre parla
-			g.colleague, g.colPhase, g.colTrip = c, 0, 0
+		if p.Free() && p.On == 0 {
+			g.occasions()
+		}
+		if g.colleague == nil && g.tick >= g.colNext && p.Free() && p.On == 0 {
+			i := g.pickVisitor(-1)
+			j := -1
 			if p.rng.Intn(3) == 0 { // a volte arrivano in due, chiacchierando
-				g.buddyV = visitors[(i+1+p.rng.Intn(len(visitors)-1))%len(visitors)]
-				g.buddy = NewPet(c.X-c.Dir*30*s, 98)
-				g.buddy.Dir, g.buddy.Face, g.buddy.St, g.buddy.Act = c.Dir, c.Dir, walking, actCoffee
+				j = g.pickVisitor(i)
 			}
+			v := visitors[i]
+			g.startVisit(i, j, v.talks[p.rng.Intn(len(v.talks))], false)
 		}
 		return
 	}
@@ -575,31 +599,31 @@ func (g *Game) updateColleague() {
 			g.say(c, "Whoa!", 60)
 		}
 		if math.Abs(c.X-p.X) < 45*s {
-			g.colPhase, c.Timer, c.St = 1, 260, idle
-			if g.buddy != nil {
-				c.Timer = 420
-			}
-			g.colTalk = v.talks[p.rng.Intn(len(v.talks))]
-			g.say(c, v.name+": "+g.colTalk[0], 160)
+			g.colPhase, c.St, g.colIdx = 1, idle, 0
+			g.colScript = g.script(v)
+			c.Timer = len(g.colScript) * lineFrames
 			p.Dir = math.Copysign(1, c.X-p.X)
-			p.StartAct(actCoffee, c.Timer+60)
-			switch rel := g.st.Rel[v.short()]; { // simpatie e antipatie che si porta dietro tra una visita e l'altra
-			case rel > 0.3:
-				g.say(p, "Ehi "+v.short()+"! Che piacere.", 120)
-			case rel < -0.3:
-				g.say(p, "Ah... sei tu, "+v.short()+".", 120)
+			if g.colLunch {
+				p.StartAct(actLunch, c.Timer+120)
+			} else {
+				p.StartAct(actCoffee, c.Timer+60)
+			}
+			if g.colCake {
+				g.confetti(c.X, c.Y-60*s)
 			}
 		}
-	case 1: // chiacchiera
+	case 1: // chiacchiera: una battuta ogni lineFrames
 		target = 0
+		if el := len(g.colScript)*lineFrames - c.Timer; el%lineFrames == 0 && g.colIdx < len(g.colScript) {
+			ln := g.colScript[g.colIdx]
+			g.colIdx++
+			who := map[int]*Pet{0: c, 1: p, 2: g.buddy}[ln.who]
+			if who != nil {
+				g.say(who, ln.text, lineFrames+20)
+			}
+		}
 		c.Timer--
 		switch {
-		case c.Timer == 120+boolInt(g.buddy != nil)*160:
-			g.say(p, g.colTalk[1], 160)
-		case g.buddy != nil && c.Timer == 200:
-			g.say(g.buddy, g.buddyV.short()+": "+g.buddyV.gossip, 150)
-		case g.buddy != nil && c.Timer == 70:
-			g.say(c, map[bool]string{true: "Non me ne parlare...", false: "Ahah, tipico!"}[v.grumpy], 110)
 		case c.Timer <= 0:
 			g.colPhase, c.Dir, c.St = 2, -c.Dir, walking
 			if g.st.Rel == nil {
@@ -609,7 +633,7 @@ func (g *Game) updateColleague() {
 		}
 	case 2: // se ne va
 		if c.X < -40*s || c.X > w.W+40*s {
-			g.colleague, g.buddy = nil, nil
+			g.colleague, g.buddy, g.colCake, g.colLunch = nil, nil, false, false
 			g.colNext = g.tick + 60*60*(8+p.rng.Intn(12))
 			return
 		}
@@ -632,13 +656,6 @@ func (g *Game) updateColleague() {
 		b.Dist += b.Speed
 		b.Y, _, _ = w.floor(b.X)
 	}
-}
-
-func boolInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 func (g *Game) updateParticles() {
@@ -737,6 +754,11 @@ func (g *Game) handleMouse() {
 			g.menu.items[i].do()
 		}
 		g.menu = nil
+	case !over && lb && !g.prevLB && g.ballHit(cx, cy):
+		g.kickBall(cx)
+	case !over && lb && !g.prevLB && g.stickyHit(cx, cy):
+		g.sticky = nil
+		g.say(p, "Post-it staccato.", 90)
 	case p.St == dragged && lb:
 		fy0, _, _ := g.world.floor(cx)
 		p.X, p.Y = clamp(cx, 0, g.world.W), clamp(cy+g.grab, 0, fy0)
@@ -755,9 +777,11 @@ func (g *Game) handleMouse() {
 			g.press = false
 			p.St, p.On, p.src, p.Land, p.Exit = dragged, 0, 0, 0, false
 			g.grab = fy - g.pressY
+			g.touch()
 		}
 	case g.press: // clic senza trascinare
 		g.press = false
+		g.touch()
 		if g.tick-g.lastClick < 22 {
 			g.openMenu(cx, cy)
 		} else if g.grudge() {
@@ -785,7 +809,7 @@ func (g *Game) handleMouse() {
 			p.Dir = -p.Dir
 		}
 	}
-	g.setPass(!over && !onMenu && p.St != dragged && !g.press)
+	g.setPass(!over && !onMenu && p.St != dragged && !g.press && !g.ballHit(cx, cy) && !g.stickyHit(cx, cy))
 }
 
 // openMenu: menu delle azioni, aperto col doppio clic sul personaggio.
@@ -845,6 +869,14 @@ func (g *Game) openMenu(x, y float64) {
 			g.set.save()
 			g.say(p, "Promemoria cancellati.", 100)
 		}})
+	}
+	if g.ball == nil {
+		g.menu.items = append(g.menu.items, menuItem{"Lancia la pallina", g.throwBall})
+	} else {
+		g.menu.items = append(g.menu.items, menuItem{"Togli la pallina", func() { g.ball = nil }})
+	}
+	if g.sticky == nil {
+		g.menu.items = append(g.menu.items, menuItem{"Post-it sulla finestra (dagli appunti)", g.attachSticky})
 	}
 	if u := g.upd; u != nil {
 		g.menu.items = append(g.menu.items, menuItem{"Installa aggiornamento " + u[0], func() {

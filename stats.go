@@ -30,6 +30,13 @@ type stats struct {
 	LateDay   string             // ultimo giorno in cui hai lavorato fino a tardi
 	LateHour  int                // e fino a che ora (25 = l'una di notte)
 	Rel       map[string]float64 // simpatia per ogni collega
+	// più vivo
+	Traits     traits
+	LastTouch  time.Time // l'ultima volta che lo hai cercato
+	Breaks     [24]int   // quante volte sei andato in pausa a ogni ora
+	LateByDay  [7]int    // serate lunghe per giorno della settimana
+	Plant      plant
+	BoardMarks int
 }
 
 // rollDay: a giorno nuovo i lanci di oggi diventano quelli di "ieri" (solo se era davvero ieri).
@@ -39,6 +46,11 @@ func (s *stats) rollDay(now time.Time) bool {
 	if s.Day == today {
 		return false
 	}
+	n := 1
+	if prev, err := time.ParseInLocation("2006-01-02", s.Day, now.Location()); err == nil {
+		n = max(1, int(time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).Sub(prev).Hours()/24+0.5))
+	}
+	s.newDay(now, n)
 	s.Days++
 	s.DoneToday, s.Apps = nil, nil
 	s.PrevThrows = 0
@@ -169,7 +181,7 @@ func (s *stats) text() string {
 		t += fmt.Sprintf("%s %s - %s\n", mark, a.name, a.desc)
 	}
 	n := s.Needs
-	t += fmt.Sprintf("\nRapporto con te: %s\nGiorni insieme: %d\nFame %d%%  Sete %d%%  Noia %d%%  Sonno %d%%",
-		bond(s.Affection), s.Days, int(n.Hunger*100), int(n.Thirst*100), int(n.Bored*100), int(n.Sleepy*100))
+	t += fmt.Sprintf("\nCarattere: %s\nRapporto con te: %s\nGiorni insieme: %d\nFame %d%%  Sete %d%%  Noia %d%%  Sonno %d%%",
+		s.Traits.text(), bond(s.Affection), s.Days, int(n.Hunger*100), int(n.Thirst*100), int(n.Bored*100), int(n.Sleepy*100))
 	return t
 }

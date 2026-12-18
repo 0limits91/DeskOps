@@ -147,7 +147,7 @@ func (g *Game) npcTick() {
 	if n.tripT > 0 { // inciampato: fermo a terra, poi si rialza imbarazzato
 		n.tripT--
 		p.Speed = 0
-		if n.tripT == 0 {
+		if n.tripT == 0 && !g.afterTrip() {
 			g.say(p, pick(p, "Ops... nessuno ha visto niente.", "Chi ha messo lì quel cavo?!", "Volevo solo controllare il pavimento."), 150)
 		}
 	}
@@ -266,6 +266,7 @@ func (g *Game) npcTick() {
 	if p.St == walking && p.On == 0 && !p.Carry && p.Speed > 0.6*s && p.rng.Intn(500) == 0 && g.ready("trip", 60*60*15) {
 		n.tripT = 75
 		g.feel(-0.05)
+		g.tripChain()
 	}
 
 	// volume: se lo alzi troppo si tappa le orecchie, se togli l'audio fa "shh"
@@ -342,12 +343,19 @@ func (g *Game) satisfy(k string) {
 
 // noteLate registra fino a che ora lavori la sera; dopo mezzanotte conta ancora come la serata di ieri.
 func (st *stats) noteLate(now time.Time) {
-	switch h := now.Hour(); {
+	day, h := now, now.Hour()
+	switch {
 	case h >= 21:
-		st.LateDay, st.LateHour = now.Format("2006-01-02"), h
 	case h < 4:
-		st.LateDay, st.LateHour = now.AddDate(0, 0, -1).Format("2006-01-02"), h+24
+		day, h = now.AddDate(0, 0, -1), h+24
+	default:
+		return
 	}
+	if d := day.Format("2006-01-02"); d != st.LateDay {
+		st.LateByDay[day.Weekday()]++
+		st.LateDay = d
+	}
+	st.LateHour = h
 }
 
 // morningLine: la frase del mattino ("" se non c'è niente da dire).
