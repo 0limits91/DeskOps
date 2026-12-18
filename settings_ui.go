@@ -187,11 +187,10 @@ func (g *Game) formGeom() (x, y, w, h, colW, rowH float64) {
 	dpi := g.world.S / zoom
 	colW, rowH = 360*dpi, 27*dpi
 	rows := max(len(g.form.cols[0]), len(g.form.cols[1]))
-	w = 2*colW + 3*24*dpi
+	w, h = 2*colW+3*24*dpi, 64*dpi+float64(rows)*rowH+70*dpi
 	if len(g.form.cols[1]) == 0 { // stretta: il messaggio va sopra i pulsanti, non accanto
 		w, h = colW+2*24*dpi, h+34*dpi
 	}
-	h = 64*dpi + float64(rows)*rowH + 70*dpi
 	_, l, r := g.world.floor(g.pet.X)
 	x = clamp((l+r)/2-w/2, 4, g.world.W-w-4)
 	y = clamp((g.h-h)/2, 4, math.Max(4, g.h-h-4))

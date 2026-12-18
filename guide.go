@@ -145,8 +145,6 @@ var guideSections = []struct {
 	}},
 }
 
-func (g *Game) guideOpen() bool { return g.guideOn }
-
 // guideLayout: colonne della guida, centrate sul monitor dove si trova lui.
 func (g *Game) guideLayout() (x, y, w, h float64, cols [][]string) {
 	dpi := g.world.S / zoom

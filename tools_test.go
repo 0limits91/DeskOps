@@ -163,3 +163,16 @@ func TestAggiornamentoSoloConImprontaGiusta(t *testing.T) {
 		t.Fatal("impronta sbagliata o mancante accettata")
 	}
 }
+
+func TestFormPromemoriaHaSpazioPerIlMessaggio(t *testing.T) {
+	g := &Game{world: World{W: 1920, Floor: 1040, S: zoom}, h: 1080, pet: NewPet(900, 1)}
+	g.form = newMemoForm()
+	_, _, w, h, colW, rowH := g.formGeom()
+	rows := float64(len(g.form.cols[0]))
+	if want := 64 + rows*rowH + 70 + 34; h != want { // dpi = 1: 34 px in più per il messaggio sopra i pulsanti
+		t.Fatalf("altezza del form stretto: %v, attesa %v", h, want)
+	}
+	if w != colW+48 {
+		t.Fatalf("larghezza del form stretto: %v", w)
+	}
+}
