@@ -1,57 +1,200 @@
-# DeskOps
+<div align="center">
 
-Un DevOps che vive sopra le finestre di Windows: cammina, si arrampica, vola col jetpack, hackera le finestre
-nuove e reagisce a quello che succede sul PC. Ha anche strumenti utili: tieni sveglio il PC (MouseJiggler),
-pomodoro, timer, controllo dei servizi, avvisi su disco e RAM.
+# 🧗 DeskOps
 
-Tutte le funzionalità sono descritte nella guida dentro l'app (icona nella barra di sistema → Guida).
+**Il collega DevOps che vive sopra le tue finestre.**
 
-## Compilare e installare
+Cammina sulla barra delle applicazioni, si arrampica sulle finestre, vola col jetpack, lancia pipeline,
+spegne i rack in fiamme e ti ricorda di bere. Nel frattempo ti tiene sveglio il PC, conta i pomodori e
+decodifica i JWT dagli appunti.
 
-Serve Go 1.27 o successivo.
+![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
+![Go 1.27+](https://img.shields.io/badge/Go-1.27%2B-00ADD8?logo=go&logoColor=white)
+![Ebitengine](https://img.shields.io/badge/Ebitengine-v2-E85D3C)
+![Privacy](https://img.shields.io/badge/dati-solo%20in%20locale-2EA043)
+
+[Installazione](#-installazione) · [Cosa sa fare](#-cosa-sa-fare) · [Comandi](#%EF%B8%8F-comandi) · [Privacy](#-privacy) · [Sviluppo](#%EF%B8%8F-sviluppo)
+
+</div>
+
+---
+
+## Perché DeskOps
+
+I desktop pet di solito fanno una cosa sola: girano a vuoto. DeskOps è un **NPC vero**, con una giornata,
+dei bisogni e una memoria. E fa anche cose utili.
+
+- 🎭 **Vivo:** ha fame, sete, noia e sonno, e sceglie da solo come rimediare. Fa lo stand-up alle 9:30, pranza
+  alle 12:30, la merenda alle 16. Il venerdì pomeriggio balla.
+- 🖥️ **Integrato con Windows:** cammina sulle finestre vere, le segue quando le sposti e cade se gliele
+  chiudi sotto i piedi (e se la lega al dito). Reagisce a notifiche, CPU, rete, batteria e volume.
+- 🧰 **Utile:** tieni-sveglio (MouseJiggler), pomodoro, timer, promemoria, controllo dei servizi web,
+  strumenti sugli appunti per sviluppatori.
+- 🔒 **Rispettoso:** niente telemetria, niente account. Tutto resta sul tuo PC.
+
+## 📦 Installazione
+
+### Da release
+
+1. Scarica `deskops.exe` dall'[ultima release](https://github.com/0limits91/DeskOps/releases/latest).
+2. Avvialo. Il personaggio arriva dal bordo dello schermo con il suo caffè. L'icona nella barra di sistema
+   ha tutte le opzioni.
+
+### Dal codice
+
+Serve [Go 1.27+](https://go.dev/dl/).
 
 ```powershell
-.\build.ps1      # crea deskops.exe
-.\install.ps1    # lo installa per l'utente corrente e crea il collegamento nel menu Start
+git clone https://github.com/0limits91/DeskOps.git
+cd DeskOps
+.\build.ps1                 # crea deskops.exe (senza console) e la sua impronta SHA-256
+.\install.ps1 -Autostart    # installa per l'utente corrente, menu Start e avvio con Windows
 ```
 
-`install.ps1 -Autostart` lo avvia insieme a Windows, `install.ps1 -Uninstall` lo rimuove.
+`install.ps1` non richiede diritti di amministratore. `.\install.ps1 -Uninstall` rimuove tutto, impostazioni
+comprese.
 
-## Vita da NPC
+## ✨ Cosa sa fare
 
-Ha dei bisogni (fame, sete, noia, sonno) che salgono col tempo e sceglie da solo come soddisfarli. Segue un
-programma della giornata (stand-up, caffè, pranzo, merenda, riunioni) e si ricorda di te: l'affetto sale con
-carezze e richiami e scende coi lanci; se gli dici come ti chiami (impostazioni → "Il tuo nome") ti saluta per
-nome. Ricorda fino a che ora hai lavorato e quante volte apri gli stessi programmi. I colleghi hanno un
-carattere e lui ha simpatie e antipatie. Con i giorni passati insieme si costruisce un angolo ufficio. Il
-volume di Windows lo legge in locale con Core Audio. Le statistiche (rapporto, giorni insieme, bisogni) sono
-nel pannello Statistiche.
+<details open>
+<summary><b>🧗 Si muove come un vero scalatore</b></summary>
 
-## Comandi
+- Cammina su finestre e barra delle applicazioni, passa da un monitor all'altro.
+- Per raggiungere le altre finestre usa una scala telescopica, un rampino (solo in verticale), il jetpack per
+  le distanze lunghe e il paracadute per scendere.
+- Segue le finestre che sposti; se le strattoni vola via.
+- Si siede sul bordo con le gambe a penzoloni, si appoggia ai lati e, se glielo permetti, spinge le finestre
+  piccole.
+- Puoi trascinarlo (apre il paracadute) o lanciarlo (meglio di no: se lo ricorda).
 
-- Doppio clic sul personaggio: menu delle azioni (pomodoro, timer, impostazioni...)
-- Ctrl+Alt+D: mostra o nasconde il personaggio
-- Ctrl+Alt+J: lavora sul testo copiato e rimette il risultato negli appunti. Formatta (o compatta) il JSON,
-  decodifica Base64 e JWT (con la scadenza), converte un timestamp Unix in data. Tutto in locale.
-- Nuovo promemoria (doppio clic o barra di sistema): un post-it giallo all'orario scelto (`15:30`) o tra
-  qualche minuto (`+10`). I promemoria restano salvati anche se chiudi l'app.
-- Esci: dall'icona nella barra di sistema o dal menu del doppio clic
+</details>
 
-## Impostazioni
+<details>
+<summary><b>🛠️ Fa il DevOps</b></summary>
 
-Dal menu del doppio clic o dalla barra di sistema → Impostazioni. Vengono salvate in `deskops.json`
-accanto all'eseguibile, le statistiche in `deskops-stats.json`.
+- Lancia pipeline build → test → deploy, con esiti veri e coriandoli per i rilasci.
+- Controlla il rack di server, trasporta container navali, fa rubber duck debugging con la paperella.
+- Quando apri una finestra nuova si collega per "hackerarla" (SCANNING PORTS… ACCESS GRANTED).
+- CPU al massimo: spegne il rack in fiamme. Rete assente: cerca il cavo. Batteria scarica: cerca il
+  caricatore.
 
-## Aggiornamento automatico
+</details>
 
-Facoltativo. Nelle impostazioni scrivi in "Aggiornamenti da" il repository GitHub (`proprietario/nome`):
-ogni 6 ore l'app controlla l'ultima release e, se ha un tag più recente della versione in uso e un file `.exe`
-allegato, lo scarica e si riavvia. Per pubblicare una versione: tag `vX.Y.Z`, `.\build.ps1`, release su GitHub
-con allegato `deskops.exe`.
+<details>
+<summary><b>🎭 Ha una vita da NPC</b></summary>
 
-## Test
+- **Bisogni:** fame, sete, noia e sonno salgono col tempo. Quando uno diventa forte sceglie lui: spuntino,
+  caffè, lavagna, un libro o un pisolino.
+- **Giornata:** stand-up, caffè delle 11, pranzo, riunione del martedì e giovedì, merenda. Arriva e va a
+  casa agli orari che scegli.
+- **Rapporto con te:** carezze e richiami lo fanno affezionare, e allora ti saluta per nome. I lanci lo
+  rendono diffidente. Si ricorda tutto tra un avvio e l'altro.
+- **Ricordi:** "Ieri hai lavorato fino a mezzanotte, oggi riposati un po'." · "È la terza volta che torni
+  su Excel stamattina."
+- **Colleghi con carattere:** Fabrizio l'architetto, Andrea, Giulia la PM, Marco del QA e Luca dei sistemi
+  (che inciampa sempre nel cavo). Hanno battute proprie e lui ha simpatie e antipatie. A volte passano in
+  due a spettegolare.
+- **Il gatto dell'ufficio:** lo segue, lo raggiunge saltando tra le finestre, gli si struscia sulle gambe,
+  fa le fusa e a pranzo chiede un pezzetto di panino.
+- **Angolo ufficio:** pianta, lavagna, macchinetta del caffè e libreria arrivano con i giorni passati
+  insieme, e lui li usa.
+
+</details>
+
+<details>
+<summary><b>👀 Reagisce a quello che fai</b></summary>
+
+- Ti segue con gli occhi, si gira a guardare la finestra attiva, bussa sul vetro quando cambi finestra.
+- Se scrivi tanto scrive anche lui; se il PC resta inattivo si addormenta.
+- VS Code: programma. Teams o Zoom: si mette le cuffie. Video a tutto schermo: si siede nell'angolo coi
+  popcorn.
+- Volume troppo alto: si tappa le orecchie. Audio muto: "shh".
+- Meteo vero: ombrello, neve, sciarpa. Si scrolla la pioggia di dosso e trema dal freddo.
+- Calendario: Natale, Halloween, fuochi a Capodanno, torta per il tuo compleanno.
+- Statistiche e 11 obiettivi da sbloccare (Pompiere, Maratoneta, Stacanovista…).
+
+</details>
+
+<details>
+<summary><b>🧰 Strumenti utili</b></summary>
+
+| Strumento | Cosa fa |
+|---|---|
+| **Tieni sveglio il PC** | Sempre, per 1, 2 o 4 ore, o fino alle 18. Si ferma col PC bloccato. |
+| **Modalità presenza** | Dopo qualche minuto fermo dà una spintarella al cursore. ⚠️ Verifica che la tua azienda lo permetta. |
+| **Pomodoro** | 25 + 5 minuti (configurabili), con consigli in pausa: acqua, schiena, sguardo lontano. |
+| **Timer** | 5, 10 o 15 minuti dal doppio clic. |
+| **Promemoria** | Un post-it giallo all'ora scelta (`15:30`) o tra qualche minuto (`+10`). Restano salvati. |
+| **Appunti per sviluppatori** | `Ctrl+Alt+J`: formatta o compatta JSON, decodifica Base64 e JWT (con la scadenza), converte i timestamp Unix. |
+| **Servizi** | Controlla ogni minuto gli URL che scegli. Se uno non risponde il rack diventa rosso. |
+| **Disco e RAM** | Disco quasi pieno: porta via gli scatoloni. RAM satura: suda. |
+
+</details>
+
+## ⌨️ Comandi
+
+| Azione | Come |
+|---|---|
+| Menu delle azioni | Doppio clic sul personaggio |
+| Saluto e battuta | Clic sul personaggio |
+| Mostra o nascondi | `Ctrl+Alt+D` |
+| Strumenti sugli appunti | `Ctrl+Alt+J` |
+| Opzioni, impostazioni, statistiche, guida | Icona nella barra di sistema |
+| Esci | Barra di sistema → Esci, oppure doppio clic → Esci |
+
+La guida completa è dentro l'app: barra di sistema → **Guida alle funzionalità**.
+
+## 🔒 Privacy
+
+- **Niente telemetria.** Impostazioni (`deskops.json`) e statistiche (`deskops-stats.json`) restano accanto
+  all'eseguibile.
+- **Meteo:** solo se imposti latitudine e longitudine; le chiede a [Open-Meteo](https://open-meteo.com/).
+- **Servizi:** controlla solo gli indirizzi che scrivi tu.
+- **Aggiornamenti:** solo se imposti un repository GitHub. DeskOps **propone** la nuova versione, la installi
+  tu dal menu, e solo se l'impronta SHA-256 allegata alla release corrisponde.
+- Finestre attive, volume, batteria e appunti vengono letti **in locale** e non lasciano mai il PC.
+
+## 🚀 Pubblicare una versione
 
 ```powershell
+git tag v1.1.0
+.\build.ps1        # crea deskops.exe e deskops.exe.sha256 con la versione del tag
+```
+
+Crea la release `v1.1.0` su GitHub allegando **entrambi** i file. Chi ha scritto `0limits91/DeskOps` in
+"Aggiornamenti da" vedrà la proposta di aggiornamento entro qualche ora.
+
+## 🏗️ Sviluppo
+
+```powershell
+go vet ./...
 go test ./...
-go test -tags fgtest -run TestFg ./...   # prova manuale del blocco con la finestra in primo piano
 ```
+
+| File | Contenuto |
+|---|---|
+| `main.go` | Ciclo di gioco, sensori del PC, menu, colleghi |
+| `world.go` | Fisica e movimenti: finestre, scale, rampino, jetpack, paracadute |
+| `draw.go` | Il personaggio disegnato a vettori, pose e oggetti |
+| `npc.go` | Bisogni, giornata, rapporto, ricordi, angolo ufficio |
+| `cat.go` | Il gatto: percorso a tappe e interazioni |
+| `life.go`, `alive.go` | Umore, energia, reazioni alle app e al calendario |
+| `tools.go`, `clip.go` | Jiggler, pomodoro, timer, promemoria, appunti |
+| `sys_*.go`, `audio_windows.go` | API di Windows: finestre, registro, Core Audio |
+| `update.go` | Aggiornamenti con controllo SHA-256 |
+
+È una sola finestra trasparente grande quanto tutti i monitor, disegnata con
+[Ebitengine](https://ebitengine.org/). I clic passano alle app sotto, tranne quando il cursore è sopra il
+personaggio. Le chiamate di Windows che possono bloccare (appunti, focus, stile della finestra) girano fuori
+dal ciclo di gioco.
+
+## 🤝 Contribuire
+
+Idee, bug e nuove animazioni sono benvenuti: apri una issue o una pull request. Prima di inviare, esegui
+`go vet ./...` e `go test ./...`.
+
+---
+
+<div align="center">
+<sub>Fatto con ☕, Go e un numero imbarazzante di deploy di venerdì.</sub>
+</div>
