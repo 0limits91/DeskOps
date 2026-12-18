@@ -65,7 +65,7 @@ func TestGiorniInsiemeERicordi(t *testing.T) {
 	if got := s.morningLine(d1.AddDate(0, 0, 1), ""); !strings.Contains(got, "fino alle 23") {
 		t.Fatalf("ricordo della sera prima: %q", got)
 	}
-	if got := s.memoryLine(d1.AddDate(0, 0, 5), " Francesco"); got != "Ciao Francesco! Pronto per un'altra giornata?" {
+	if got := s.memoryLine(d1.AddDate(0, 0, 5), " Ada"); got != "Ciao Ada! Pronto per un'altra giornata?" {
 		t.Fatalf("saluto per nome: %q", got)
 	}
 }

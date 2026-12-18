@@ -10,3 +10,4 @@ claude-scalatori-stats.json
 *.tmp
 *.rotto
 *.sha256
+*.exe~
