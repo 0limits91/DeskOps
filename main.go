@@ -1,4 +1,4 @@
-// Claude Scalatori: un DevOps che vive sopra le finestre. Si arrampica con scala e rampino, vola col jetpack,
+// DeskOps: un DevOps che vive sopra le finestre. Si arrampica con scala e rampino, vola col jetpack,
 // "hackera" le finestre appena aperte e reagisce a quello che succede sul PC.
 // Trascinalo o lancialo col mouse, cliccalo per una battuta, doppio clic per il menu.
 // Icona nella barra di sistema per pausa, opzioni e uscita (anche Ctrl+Shift+Q).
@@ -157,7 +157,7 @@ func (g *Game) Update() error {
 
 // start: primo frame, quando la finestra esiste già.
 func (g *Game) start() {
-	g.hwnd = findWindow("Claude Scalatori")
+	g.hwnd = findWindow(appName)
 	setActivatable(g.hwnd, false) // i clic sul personaggio non devono rubare il focus all'app in uso
 	g.repass = 30
 	g.placeOnAllMonitors()
@@ -505,7 +505,11 @@ type visitor struct {
 	grumpy bool    // risponde ai pettegolezzi brontolando
 }
 
+// Fabrizio e Andrea sono i colleghi veri (caratteri simpatici); Giulia, Marco e Luca sono di fantasia.
 var visitors = []visitor{
+	{name: "Fabrizio (Architetto)", look: archLook, warmth: 0.1, gossip: "Ho visto la nuova pipeline: pulitissima, complimenti a tutti.",
+		talks: [][2]string{{"Disegniamo l'architettura alla lavagna?", "Solo se poi la implementi tu."}, {"Questo microservizio si può semplificare.", "Lo sapevo che l'avresti detto."},
+			{"Ho portato i cornetti per il team.", "Fabrizio for president."}}},
 	{name: "Andrea", look: colleagueLook, warmth: 0.12, gossip: "Hai sentito? Giulia vuole rilasciare di venerdì.",
 		talks: [][2]string{{"Hai un minuto?", "Per te sempre. Cioè no."}, {"Andiamo a pranzo insieme dopo?", "Solo se offri tu."},
 			{"Ti ho portato un caffè.", "Sei il mio collega preferito, ufficialmente."}}},
@@ -515,7 +519,7 @@ var visitors = []visitor{
 	{name: "Marco (QA)", look: qaLook, warmth: -0.04, gossip: "Luca ha staccato di nuovo un cavo in sala server.",
 		talks: [][2]string{{"Ho trovato un bug... anzi dodici.", "Non è un bug, è una feature!"}, {"In staging non funziona niente.", "In produzione invece va? Ah, no."},
 			{"Hai scritto i test, vero?", "Certo. Nella mia testa."}}},
-	{name: "Luca (Sistemi)", look: sysLook, trip: true, warmth: -0.08, grumpy: true, gossip: "Andrea ha finito di nuovo tutto il caffè.",
+	{name: "Luca (Sistemi)", look: sysLook, trip: true, warmth: -0.08, grumpy: true, gossip: "Marco ha finito di nuovo tutto il caffè.",
 		talks: [][2]string{{"Chi ha lasciato questo cavo qui?!", "Era il cavo del server di produzione..."}, {"Il condizionatore della sala server è rotto.", "Allora oggi deploy in costume da bagno."},
 			{"Chi ha riempito il disco di log?", "Non guardare me. Guarda il logger."}}},
 }
@@ -863,7 +867,8 @@ func main() {
 	ebiten.SetCursorShape(ebiten.CursorShapePointer) // si vede solo quando il cursore è sul personaggio
 	ebiten.SetWindowSize(w, h-1)                     // poi start() la allarga su tutti i monitor
 	ebiten.SetWindowPosition(0, 0)
-	ebiten.SetWindowTitle("Claude Scalatori")
+	ebiten.SetWindowTitle(appName)
+	migrateOldName()
 
 	shadow := ebiten.NewImage(64, 64)
 	vector.FillCircle(shadow, 32, 32, 31, color.NRGBA{0, 0, 0, 70}, true)

@@ -9,7 +9,7 @@ import (
 
 // porta in primo piano la finestra dell'app (trucco del tasto Alt per superare il blocco del primo piano)
 func TestFg(t *testing.T) {
-	h := findWindow("Claude Scalatori")
+	h := findWindow(appName)
 	if h == 0 {
 		t.Fatal("finestra non trovata")
 	}

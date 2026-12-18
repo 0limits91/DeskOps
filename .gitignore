@@ -3,6 +3,8 @@
 *.exe.old
 *.exe.new
 # impostazioni e statistiche personali (accanto all'eseguibile)
+deskops.json
+deskops-stats.json
 claude-scalatori.json
 claude-scalatori-stats.json
 *.tmp

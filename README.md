@@ -1,4 +1,4 @@
-# Claude Scalatori
+# DeskOps
 
 Un DevOps che vive sopra le finestre di Windows: cammina, si arrampica, vola col jetpack, hackera le finestre
 nuove e reagisce a quello che succede sul PC. Ha anche strumenti utili: tieni sveglio il PC (MouseJiggler),
@@ -11,7 +11,7 @@ Tutte le funzionalità sono descritte nella guida dentro l'app (icona nella barr
 Serve Go 1.27 o successivo.
 
 ```powershell
-.\build.ps1      # crea claude-scalatori.exe
+.\build.ps1      # crea deskops.exe
 .\install.ps1    # lo installa per l'utente corrente e crea il collegamento nel menu Start
 ```
 
@@ -39,15 +39,15 @@ nel pannello Statistiche.
 
 ## Impostazioni
 
-Dal menu del doppio clic o dalla barra di sistema → Impostazioni. Vengono salvate in `claude-scalatori.json`
-accanto all'eseguibile, le statistiche in `claude-scalatori-stats.json`.
+Dal menu del doppio clic o dalla barra di sistema → Impostazioni. Vengono salvate in `deskops.json`
+accanto all'eseguibile, le statistiche in `deskops-stats.json`.
 
 ## Aggiornamento automatico
 
 Facoltativo. Nelle impostazioni scrivi in "Aggiornamenti da" il repository GitHub (`proprietario/nome`):
 ogni 6 ore l'app controlla l'ultima release e, se ha un tag più recente della versione in uso e un file `.exe`
 allegato, lo scarica e si riavvia. Per pubblicare una versione: tag `vX.Y.Z`, `.\build.ps1`, release su GitHub
-con allegato `claude-scalatori.exe`.
+con allegato `deskops.exe`.
 
 ## Test
 

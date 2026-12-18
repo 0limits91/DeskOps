@@ -47,7 +47,7 @@ type settings struct {
 
 func settingsPath() string {
 	exe, _ := os.Executable()
-	return filepath.Join(filepath.Dir(exe), "claude-scalatori.json")
+	return filepath.Join(filepath.Dir(exe), "deskops.json")
 }
 
 func defaultSettings() settings {
@@ -104,7 +104,7 @@ func startTray(icon []byte, st settings, cmds chan<- string) {
 		runtime.LockOSThread() // il menu di Windows vuole sempre lo stesso thread
 		systray.Run(func() {
 			systray.SetIcon(icon)
-			systray.SetTooltip("Claude Scalatori (Ctrl+Alt+D per mostrarlo o nasconderlo)")
+			systray.SetTooltip(appName+" (Ctrl+Alt+D per mostrarlo o nasconderlo)")
 			checks := map[string]*systray.MenuItem{
 				"show":  systray.AddMenuItemCheckbox("Visibile", "Mostra o nascondi il DevOps (Ctrl+Alt+D)", true),
 				"pause": systray.AddMenuItemCheckbox("In pausa", "Ferma le animazioni", false),

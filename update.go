@@ -54,7 +54,7 @@ func newer(tag, cur string) bool {
 // latestRelease: tag e indirizzo dell'eseguibile dell'ultima release pubblicata.
 func latestRelease(repo string) (tag, url string, err error) {
 	req, _ := http.NewRequest("GET", "https://api.github.com/repos/"+repo+"/releases/latest", nil)
-	req.Header.Set("User-Agent", "claude-scalatori-updater")
+	req.Header.Set("User-Agent", "deskops-updater")
 	req.Header.Set("Accept", "application/vnd.github+json")
 	resp, err := (&http.Client{Timeout: 20 * time.Second}).Do(req)
 	if err != nil {

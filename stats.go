@@ -87,7 +87,7 @@ var achievements = []achievement{
 
 func statsPath() string {
 	exe, _ := os.Executable()
-	return filepath.Join(filepath.Dir(exe), "claude-scalatori-stats.json")
+	return filepath.Join(filepath.Dir(exe), "deskops-stats.json")
 }
 
 func loadStats() *stats {

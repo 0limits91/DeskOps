@@ -154,7 +154,12 @@ func (k *keySampler) presses() int {
 	return n
 }
 
-const runKey = `Software\Microsoft\Windows\CurrentVersion\Run`
+const (
+	appName     = "DeskOps"
+	runKey      = `Software\Microsoft\Windows\CurrentVersion\Run`
+	runValue    = "DeskOps"
+	oldRunValue = "ClaudeScalatori" // nome dell'app prima del cambio
+)
 
 func autostartEnabled() bool {
 	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
@@ -162,7 +167,7 @@ func autostartEnabled() bool {
 		return false
 	}
 	defer k.Close()
-	_, _, err = k.GetStringValue("ClaudeScalatori")
+	_, _, err = k.GetStringValue(runValue)
 	return err == nil
 }
 
@@ -173,13 +178,38 @@ func setAutostart(on bool) error {
 	}
 	defer k.Close()
 	if !on {
-		return k.DeleteValue("ClaudeScalatori")
+		return k.DeleteValue(runValue)
 	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	return k.SetStringValue("ClaudeScalatori", `"`+exe+`"`)
+	return k.SetStringValue(runValue, `"`+exe+`"`)
+}
+
+// migrateOldName: l'app si chiamava Claude Scalatori. Rinomina impostazioni e statistiche accanto
+// all'eseguibile (se quelle nuove non ci sono ancora) e sposta l'avvio automatico sul nuovo eseguibile.
+func migrateOldName() {
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	dir := filepath.Dir(exe)
+	for old, cur := range map[string]string{"claude-scalatori.json": "deskops.json", "claude-scalatori-stats.json": "deskops-stats.json"} {
+		if _, err := os.Stat(filepath.Join(dir, cur)); os.IsNotExist(err) {
+			_ = os.Rename(filepath.Join(dir, old), filepath.Join(dir, cur))
+		}
+	}
+	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE|registry.SET_VALUE)
+	if err != nil {
+		return
+	}
+	defer k.Close()
+	if _, _, err := k.GetStringValue(oldRunValue); err == nil {
+		if k.SetStringValue(runValue, `"`+exe+`"`) == nil {
+			_ = k.DeleteValue(oldRunValue)
+		}
+	}
 }
 
 var procGetWindowTextW = user32.NewProc("GetWindowTextW")

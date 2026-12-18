@@ -1,4 +1,4 @@
-module claude-scalatori
+module deskops
 
 go 1.27.2
 
