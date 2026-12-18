@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -399,6 +400,10 @@ func (g *Game) extraTick() {
 			g.say(p, "Shh... sei in riunione. Faccio piano.", 150)
 			g.meeting = true
 			st.event("riunione")
+			if now := time.Now(); !st.doneToday("riunione-" + strconv.Itoa(now.Hour())) {
+				st.DoneToday = append(st.DoneToday, "riunione-"+strconv.Itoa(now.Hour()))
+				st.MeetAt[now.Weekday()][now.Hour()]++
+			}
 			if p.Free() {
 				p.StartAct(actCall, 1<<30)
 			}

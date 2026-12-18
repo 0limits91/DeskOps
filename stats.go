@@ -43,6 +43,9 @@ type stats struct {
 	Incidents int
 	IncBest   float64 // incidente più veloce, in secondi
 	Outfit    []string
+	// abitudini che impara
+	Seq    map[string]map[string]int // dopo il programma A, quante volte hai aperto B
+	MeetAt [7][24]int                // riunioni iniziate per giorno della settimana e ora
 }
 
 // rollDay: a giorno nuovo i lanci di oggi diventano quelli di "ieri" (solo se era davvero ieri).

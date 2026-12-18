@@ -133,6 +133,7 @@ const (
 	actBoard          // scrive alla lavagna
 	actRead           // legge un libro della libreria
 	actMop            // pulisce il caffè rovesciato
+	actPeek           // nascosto dietro una finestra, ogni tanto sbuca fuori
 )
 
 // gesti di contorno, mentre cammina o sta in piedi
@@ -223,6 +224,11 @@ type Pet struct {
 	goalAct, goalFrames int
 	goalFloor, goalRun  bool
 	goalDir             float64 // verso in cui girarsi all'arrivo (0 = come arriva)
+	Ctx                 mind    // cosa sa di sé e di te quando decide (lo aggiorna il gioco)
+	recent              []int   // ultime scelte, per non ripetersi
+	said                []string
+	PeekX, PeekD        float64 // bordo della finestra dietro cui si nasconde e lato da cui sbuca
+	Surf                int     // frame di "surf" sulla finestra trascinata
 	rng                 *rand.Rand
 }
 
@@ -444,6 +450,9 @@ func (p *Pet) Update(w *World) {
 				p.fall(0) // finestra massimizzata o spinta in cima: lassù finirebbe fuori dallo schermo
 				return
 			}
+			if d := math.Hypot(dx, dy); (p.St == walking || p.St == idle) && d > 5*s && d <= 45*s {
+				p.Surf = 40 // la finestra si muove sotto i piedi: tiene l'equilibrio
+			}
 			if (p.St == walking || p.St == idle || p.St == hacking) && math.Hypot(dx, dy) > 45*s {
 				p.fall(dx * 0.4) // finestra strattonata: viene sbalzato via
 				p.VY = math.Min(dy*0.4, 0)
@@ -500,7 +509,11 @@ func (p *Pet) Update(w *World) {
 	case walking, idle, hacking:
 		l, rr, y := p.surface(w)
 		p.Y = y // se una finestra sopra copre il bordo ci passa dietro (lo nasconde il disegno)
-		if _, idx, ok := w.find(p.On); ok && w.covered(idx, p.X, y-25*s) {
+		if p.Surf > 0 {
+			p.Surf--
+		}
+		peeking := p.Act == actPeek && (p.St == idle || p.goalAct == actPeek)
+		if _, idx, ok := w.find(p.On); ok && !peeking && w.covered(idx, p.X, y-25*s) {
 			if p.hid++; p.hid > 90 { // nascosto troppo a lungo (es. "Mostra desktop"): scende dove si vede
 				p.hid = 0
 				p.fall(0)
@@ -717,30 +730,148 @@ func (p *Pet) decide(w *World) {
 		p.StartAct(actCoffee, 300)
 		return
 	}
-	switch n := p.rng.Intn(20); {
-	case n < 5:
-		p.StartAct(actLaptop, 360*(1+p.rng.Intn(2)))
-	case n < 7:
-		p.StartAct(actCoffee, 240+p.rng.Intn(240))
-	case n < 9:
-		p.StartAct(actServer, 300+p.rng.Intn(240))
-	case n < 11 && p.goToProp(w):
-	case n < 12 && p.leanOrPush(w):
-	case n < 13:
+	tried := [nOpt]bool{}
+	for range nOpt {
+		o := p.choose(tried)
+		if o < 0 {
+			break
+		}
+		tried[o] = true
+		if p.try(w, o) {
+			p.recent = append(p.recent, o)
+			if len(p.recent) > 4 {
+				p.recent = p.recent[1:]
+			}
+			return
+		}
+	}
+	p.walk()
+}
+
+// mind: lo stato che pesa sulle sue scelte.
+type mind struct {
+	Energy, Mood, Bored, Thirst, Sleepy float64
+	App                                 string // categoria dell'app in primo piano
+}
+
+// opzioni tra cui sceglie quando ha finito quello che stava facendo
+const (
+	optLaptop = iota
+	optCoffee
+	optServer
+	optProp
+	optLean
+	optWander
+	optClimb
+	optRocket
+	optPeek
+	nOpt
+)
+
+// scores: quanto ha voglia di fare ogni cosa adesso. Stanchezza, noia, sete, umore e quello che stai
+// facendo spostano i pesi; le cose fatte da poco valgono meno, così non si ripete.
+func scores(m mind, recent []int) [nOpt]float64 {
+	e, mood := m.Energy, m.Mood
+	sc := [nOpt]float64{
+		optLaptop: 5 * (0.6 + 0.6*e) * (1.3 - 0.8*m.Bored),
+		optCoffee: 2 * (1 + 2*m.Thirst) * (1.6 - 0.6*e),
+		optServer: 2 * (0.7 + 0.6*e),
+		optProp:   2 * (1 + m.Sleepy),
+		optLean:   1.2 * (1.6 - 0.6*e),
+		optWander: 1.2 * (1 + m.Bored) * (0.6 + 0.8*e),
+		optClimb:  4 * (0.4 + e) * (1 + 0.5*m.Bored) * (1 + 0.2*mood),
+		optRocket: 3 * (0.4 + e) * (1 + 0.3*mood),
+		optPeek:   1.4 * (1 + 0.5*m.Bored) * (1 + 0.4*mood),
+	}
+	switch m.App { // segue quello che stai facendo
+	case "code", "terminal", "office":
+		sc[optLaptop] *= 1.8
+	case "video", "browser":
+		sc[optProp] *= 1.5
+		sc[optLean] *= 1.5
+	}
+	for _, r := range recent {
+		sc[r] *= 0.4
+	}
+	return sc
+}
+
+// choose estrae un'opzione con probabilità proporzionale al punteggio (-1 se sono finite).
+func (p *Pet) choose(tried [nOpt]bool) int {
+	sc := scores(p.Ctx, p.recent)
+	tot := 0.0
+	for o := range sc {
+		if tried[o] {
+			sc[o] = 0
+		}
+		tot += sc[o]
+	}
+	if tot <= 0 {
+		return -1
+	}
+	x := p.rng.Float64() * tot
+	for o, v := range sc {
+		if x -= v; x < 0 && v > 0 {
+			return o
+		}
+	}
+	return -1
+}
+
+func (p *Pet) try(w *World, o int) bool {
+	switch o {
+	case optLaptop:
+		return p.StartAct(actLaptop, 360*(1+p.rng.Intn(2)))
+	case optCoffee:
+		return p.StartAct(actCoffee, 240+p.rng.Intn(240))
+	case optServer:
+		return p.StartAct(actServer, 300+p.rng.Intn(240))
+	case optProp:
+		return p.goToProp(w)
+	case optLean:
+		return p.leanOrPush(w)
+	case optWander:
 		p.walk()
 		p.Carry, p.Load = p.rng.Intn(3) == 0, loadContainer
 		if p.rng.Intn(2) == 0 {
 			p.Dir, p.Speed = -p.Dir, 0
 		}
-	case n < 17:
-		if !p.climbUp(w) && !p.rocket(w) {
-			p.walk()
+		return true
+	case optClimb:
+		return p.climbUp(w)
+	case optRocket:
+		return p.rocket(w)
+	case optPeek:
+		return p.peek(w)
+	}
+	return false
+}
+
+// peek: va a nascondersi dietro una finestra in primo piano che copre la sua; da lì sbuca fuori ogni tanto.
+func (p *Pet) peek(w *World) bool {
+	s := w.S
+	_, idx, ok := w.find(p.On)
+	if !ok {
+		return false
+	}
+	l, r, y := p.surface(w)
+	for j := 0; j < idx; j++ {
+		b := w.Wins[j]
+		if b.Occluder || b.T > y-70*s || b.B < y+4*s {
+			continue // deve coprirlo tutto, dai piedi alla testa
 		}
-	default:
-		if !p.rocket(w) {
-			p.walk()
+		for _, side := range []struct{ x, d float64 }{{b.L, -1}, {b.R, 1}} { // d: verso in cui sbuca
+			out := side.x + side.d*12*s
+			if out < l || out > r || side.x-side.d*16*s < l || side.x-side.d*16*s > r || w.covered(idx, out, y-30*s) {
+				continue
+			}
+			if p.WalkTo(side.x-side.d*16*s, actPeek, 60*14, side.d) {
+				p.PeekX, p.PeekD = side.x, side.d
+				return true
+			}
 		}
 	}
+	return false
 }
 
 // startMove fissa la partenza alla finestra su cui si trova, così scala e corda la seguono.

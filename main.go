@@ -93,6 +93,7 @@ type Game struct {
 	vivo
 	alive
 	extra
+	mindState
 	tools
 }
 
@@ -154,6 +155,7 @@ func (g *Game) Update() error {
 	g.npcTick()
 	g.vivoTick()
 	g.extraTick()
+	g.mindTick()
 	p := g.pet
 	if g.set.Hack && g.pending != 0 && p.StartHack(g.pending, &g.world) {
 		g.pending = 0

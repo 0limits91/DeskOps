@@ -144,6 +144,17 @@ var guideSections = []struct {
 		"Guardaroba: vestiti sbloccati con gli obiettivi;",
 		"   impermeabile giallo quando piove",
 	}},
+	{"Come ragiona", []string{
+		"Sceglie cosa fare a punteggio: energia, noia,",
+		"   sete, umore e l'app che usi; evita di ripetersi",
+		"Impara le tue sequenze di programmi",
+		"   (\"Scommetto che adesso apri Teams\")",
+		"Impara gli orari delle riunioni e ti avvisa",
+		"Commenta progetto e file aperti nell'editor",
+		"Si nasconde dietro le finestre e fa cucù",
+		"Se trascini la finestra su cui sta, fa surf",
+		"Non ripete le stesse frasi a breve",
+	}},
 	{"Strumenti", []string{
 		"Tieni sveglio il PC: sempre, 1-2-4 ore, fino alle 18",
 		"   (barra di sistema); si ferma col PC bloccato",

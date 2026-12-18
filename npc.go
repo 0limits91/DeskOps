@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/color"
 	"math"
+	"slices"
 	"strings"
 	"time"
 )
@@ -297,7 +298,24 @@ func (g *Game) npcTick() {
 	}
 }
 
-func pick(p *Pet, s ...string) string { return s[p.rng.Intn(len(s))] }
+// pick sceglie una frase a caso tra quelle che non ha detto di recente.
+func pick(p *Pet, s ...string) string {
+	fresh := make([]string, 0, len(s))
+	for _, x := range s {
+		if !slices.Contains(p.said, x) {
+			fresh = append(fresh, x)
+		}
+	}
+	if len(fresh) == 0 {
+		fresh = s
+	}
+	x := fresh[p.rng.Intn(len(fresh))]
+	p.said = append(p.said, x)
+	if len(p.said) > 40 {
+		p.said = p.said[1:]
+	}
+	return x
+}
 
 // satisfy: fa qualcosa per il bisogno più forte.
 func (g *Game) satisfy(k string) {

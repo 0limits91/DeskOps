@@ -509,6 +509,15 @@ func (g *Game) drawPet(screen *ebiten.Image) {
 		}
 		ps.tired = p.Energy < 0.45
 		ps.drowsy = g.st.Needs.Sleepy > 0.7
+		if p.Surf > 0 && (p.St == walking || p.St == idle) { // la finestra si muove: braccia larghe, ginocchia piegate
+			ps.lh, ps.rh = pt2{-14, -46}, pt2{14, -46}
+			ps.hip.y += 3
+			ps.lf.x, ps.rf.x = ps.lf.x-2, ps.rf.x+2
+		}
+		if p.St == idle && p.Act == actPeek { // si sporge dal bordo della finestra
+			ps.lean += 2.5
+			ps.rh = pt2{7, -42}
+		}
 		ps.yawn = g.tick < g.yawnUntil
 		if p.St == walking && !p.Carry && p.FidT == 0 && p.Speed > 0.3*s { // l'umore si vede nel passo
 			u := math.Mod(p.Dist/s/26, 1)

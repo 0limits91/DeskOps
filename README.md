@@ -122,6 +122,13 @@ comprese.
   la settimana si vede nelle statistiche.
 - **Guardaroba:** felpa del team, cuffie, occhiali, cappellino e casco da pompiere si sbloccano con gli
   obiettivi. Quando piove mette l'impermeabile giallo.
+- **Ragiona, non tira i dadi:** sceglie cosa fare dando un punteggio a ogni azione in base a energia, noia,
+  sete, umore e al programma che usi, e scarta quello che ha appena fatto. Le frasi non si ripetono a breve.
+- **Impara le tue abitudini al PC:** si accorge che dopo Outlook apri sempre Teams ("Scommetto che adesso
+  apri Teams"), impara a che ora del giorno iniziano le riunioni e ti avvisa qualche minuto prima. Commenta
+  il progetto e il tipo di file aperti in VS Code, Cursor e negli IDE JetBrains.
+- **Gioca con le finestre:** si nasconde dietro quella in primo piano e sbuca fuori a fare cucù; se trascini
+  la finestra su cui sta, allarga le braccia e fa surf.
 - **Ricordi:** biglietti dopo una settimana, un mese, cento giorni. Ogni obiettivo sbloccato diventa una foto
   ricordo in posa, salvata in `ricordi/` (dentro c'è solo lui: le tue finestre no).
 
@@ -210,6 +217,7 @@ go test ./...
 | `vivo.go` | Carattere, umore nel passo, reazioni a catena, abitudini, pallina, post-it, foto ricordo |
 | `colleghi.go` | Dialoghi e ricorrenze dei colleghi |
 | `extra.go` | Riunioni, incidenti, feste, sogni, diario, guardaroba |
+| `mind.go` | Sequenze di programmi, orari delle riunioni, commenti sull'editor, nascondino |
 | `cat.go` | Il gatto: percorso a tappe e interazioni |
 | `life.go`, `alive.go` | Umore, energia, reazioni alle app e al calendario |
 | `tools.go`, `clip.go` | Jiggler, pomodoro, timer, promemoria, appunti |
