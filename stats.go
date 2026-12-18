@@ -37,6 +37,12 @@ type stats struct {
 	LateByDay  [7]int    // serate lunghe per giorno della settimana
 	Plant      plant
 	BoardMarks int
+	// diario, incidenti e guardaroba
+	Today     dayLog
+	Week      []dayLog
+	Incidents int
+	IncBest   float64 // incidente più veloce, in secondi
+	Outfit    []string
 }
 
 // rollDay: a giorno nuovo i lanci di oggi diventano quelli di "ieri" (solo se era davvero ieri).
@@ -51,6 +57,7 @@ func (s *stats) rollDay(now time.Time) bool {
 		n = max(1, int(time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).Sub(prev).Hours()/24+0.5))
 	}
 	s.newDay(now, n)
+	s.rollLog(today)
 	s.Days++
 	s.DoneToday, s.Apps = nil, nil
 	s.PrevThrows = 0
@@ -95,6 +102,7 @@ var achievements = []achievement{
 	{"Stacanovista", "8 ore di lavoro", func(s *stats) bool { return s.Seconds >= 8*3600 }},
 	{"Sempre connesso", "10 notifiche", func(s *stats) bool { return s.Notifs >= 10 }},
 	{"Rancoroso", "chiudigli 5 finestre sotto i piedi", func(s *stats) bool { return s.Closed >= 5 }},
+	{"Reperibile", "risolvi 5 incidenti", func(s *stats) bool { return s.Incidents >= 5 }},
 }
 
 func statsPath() string {
@@ -183,5 +191,9 @@ func (s *stats) text() string {
 	n := s.Needs
 	t += fmt.Sprintf("\nCarattere: %s\nRapporto con te: %s\nGiorni insieme: %d\nFame %d%%  Sete %d%%  Noia %d%%  Sonno %d%%",
 		s.Traits.text(), bond(s.Affection), s.Days, int(n.Hunger*100), int(n.Thirst*100), int(n.Bored*100), int(n.Sleepy*100))
+	if s.Incidents > 0 {
+		t += fmt.Sprintf("\nIncidenti risolti: %d (record %.1f s)", s.Incidents, s.IncBest)
+	}
+	t += s.weekText()
 	return t
 }

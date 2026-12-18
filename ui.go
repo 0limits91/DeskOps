@@ -43,6 +43,9 @@ type bubble struct {
 
 // say mostra un fumetto sopra al personaggio per frames frame.
 func (g *Game) say(p *Pet, s string, frames int) {
+	if g.meeting { // in riunione: niente fumetti né voce
+		return
+	}
 	keep := g.bubbles[:0]
 	for _, b := range g.bubbles {
 		if b.who != p && b.until > g.tick {
@@ -99,7 +102,10 @@ func strokePath(dst *ebiten.Image, p *vector.Path, w float64, c color.Color) {
 
 // note: come say, ma il fumetto è un post-it giallo.
 func (g *Game) note(p *Pet, s string, frames int) {
+	m := g.meeting
+	g.meeting = false // i promemoria si vedono anche in riunione
 	g.say(p, s, frames)
+	g.meeting = m
 	g.bubbles[len(g.bubbles)-1].note = true
 }
 

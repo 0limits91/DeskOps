@@ -70,8 +70,9 @@ const (
 	hatBeanie
 	hatSanta
 	hatCap
-	hatParty // compleanno
-	hatWitch // Halloween
+	hatParty  // compleanno
+	hatWitch  // Halloween
+	hatHelmet // casco da pompiere (guardaroba)
 )
 
 // days: ricorrenze del calendario.

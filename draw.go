@@ -263,7 +263,9 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	g.drawParticles(screen)
 	g.drawProps(screen)
 	g.drawCorner(screen)
+	g.drawHoliday(screen)
 	g.drawVivo(screen)
+	g.drawIncident(screen)
 	if b := g.buddy; b != nil {
 		g.cur, g.look = b, g.buddyV.look
 		g.drawPet(screen)
@@ -273,7 +275,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		g.drawPet(screen)
 	}
 	if !g.pet.Away {
-		g.cur, g.look = g.pet, g.myLook
+		g.cur, g.look = g.pet, g.dress(g.myLook, nil)
 		g.drawPet(screen)
 	}
 	g.cur = g.pet
@@ -499,6 +501,7 @@ func (g *Game) drawPet(screen *ebiten.Image) {
 
 	if p == g.pet {
 		ps.w = g.wear
+		g.dress(g.look, &ps)
 		stand := p.St == walking || (p.St == idle && p.Act != actSleep && p.Act != actLaptop && p.Act != actCall && p.Act != actWatch && p.Act != actBattery)
 		if p.Energy < 0.45 && stand { // stanco: spalle curve
 			ps.lean += 1.2
@@ -574,6 +577,8 @@ func (g *Game) drawPet(screen *ebiten.Image) {
 			ps.lh, ps.rh, ps.mood = pt2{3, -29}, pt2{6, -27 + 0.6*math.Sin(f*0.3)}, -1
 		case fidTap: // tamburella con le dita sul fianco
 			ps.rh = pt2{8, -23 + 1.2*math.Abs(math.Sin(f*0.6))}
+		case fidFan: // si sventola con la mano davanti alla faccia
+			ps.rh, ps.mood = pt2{6 + 2*math.Sin(f*0.9), -56}, -1
 		case fidPose: // in posa: braccia in alto a V
 			ps.lh, ps.rh, ps.mood = pt2{-10, -62}, pt2{10, -62}, 1
 		case fidEars: // si tappa le orecchie
@@ -613,7 +618,7 @@ func (g *Game) drawPet(screen *ebiten.Image) {
 	if lamp && !ps.back {
 		g.drawHeadlamp(d, ps)
 	}
-	if p == g.pet && g.sweat { // RAM satura: gocce di sudore
+	if p == g.pet && (g.sweat || g.tick < g.hotUntil) { // RAM satura: gocce di sudore
 		for k := 0.0; k < 2; k++ {
 			u := math.Mod(f*0.03+k*0.5, 1)
 			x := (7 + 2*u) * (2*k - 1)
@@ -1364,6 +1369,13 @@ func (g *Game) drawHat(d drawer, ps pose, hd pt2) {
 		})
 		d.circle(hd.x-1, hd.y-8, 0.9, ledAmber)
 		d.circle(hd.x+2, hd.y-11, 0.9, white)
+	case hatHelmet: // casco rosso da pompiere con la cresta
+		c := color.RGBA{0xD0, 0x2B, 0x2B, 0xff}
+		two(d, func(d drawer) {
+			d.fill(c, pt2{hd.x - 7, hd.y - 3}, pt2{hd.x - 5.5, hd.y - 8}, pt2{hd.x, hd.y - 10}, pt2{hd.x + 5.5, hd.y - 8}, pt2{hd.x + 7, hd.y - 3})
+			d.poly(1.8, c, pt2{hd.x - 9, hd.y - 2.6}, pt2{hd.x + 9.5, hd.y - 2.6})
+		})
+		d.poly(1.2, ledAmber, pt2{hd.x - 1, hd.y - 9.6}, pt2{hd.x - 1, hd.y - 4})
 	case hatWitch: // cappello da strega
 		two(d, func(d drawer) {
 			d.poly(2, dark, pt2{hd.x - 11, hd.y - 4.5}, pt2{hd.x + 11, hd.y - 5})

@@ -197,6 +197,9 @@ func (g *Game) vivoTick() {
 		g.photoAt, g.photoNow = 0, true
 	}
 	p.Sleepy = st.Needs.Sleepy
+	if g.lowBat { // batteria scarica: si trascina
+		p.Sleepy = 1
+	}
 
 	// umore nella camminata: note fischiettate se è contento, pestoni se è arrabbiato
 	if p.St == walking && !p.Carry && p.Speed > 0.3*s && !p.Away {
@@ -226,6 +229,7 @@ func (g *Game) vivoTick() {
 	case away > 600 && !g.away:
 		g.away = true
 		st.learnBreak(now.Add(-10 * time.Minute).Hour())
+		st.Today.Breaks++
 	case away < 60:
 		g.away = false
 	}
@@ -329,6 +333,7 @@ func (g *Game) afterTrip() bool {
 // trip: inciampa; il gatto vicino si spaventa e il caffè può finire per terra.
 func (g *Game) tripChain() {
 	p, s, c := g.pet, g.world.S, &g.cat
+	g.st.event("inciampo")
 	if c.visible && c.on == p.On && math.Abs(c.X-p.X) < 70*s && c.st != catJump {
 		c.st, c.timer, c.Dir = catFlee, 110, math.Copysign(1, c.X-p.X)
 		c.word, c.wordT = "MIAO!", 90
@@ -341,6 +346,7 @@ func (g *Game) tripChain() {
 	if p.Mug || p.rng.Float64() < odds {
 		p.Mug = false
 		g.puddle = &puddle{x: p.X + p.Dir*24*s, y: p.Y, on: p.On, t: 60 * 60 * 15}
+		g.st.event("caffè")
 	}
 }
 
@@ -461,6 +467,7 @@ func (g *Game) ballHit(cx, cy float64) bool {
 func (g *Game) kickBall(cx float64) {
 	b, s := g.ball, g.world.S
 	dir := math.Copysign(1, b.x-cx)
+	g.st.event("pallina")
 	b.vx, b.vy, b.rest = dir*6*s+clamp(g.mvx, -10*s, 10*s)*0.5, -7*s, false
 	g.touch()
 }

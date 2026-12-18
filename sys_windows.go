@@ -301,6 +301,7 @@ type poller struct {
 	online atomic.Bool
 	disk   atomic.Int64 // spazio libero sul disco di sistema in millesimi
 	ram    atomic.Int64 // percentuale di RAM in uso
+	meet   atomic.Bool  // microfono o webcam in uso (riunione)
 	svc    services
 }
 
@@ -315,6 +316,7 @@ func startPoller() *poller {
 			p.bin.Store(recycleBinItems())
 			if i%3 == 0 {
 				p.online.Store(online())
+				p.meet.Store(micOrCamInUse())
 			}
 			if i%15 == 0 {
 				p.disk.Store(diskFreePermille())
@@ -324,4 +326,39 @@ func startPoller() *poller {
 		}
 	}()
 	return p
+}
+
+// micOrCamInUse: un'app sta usando microfono o webcam. Windows lo annota nel registro della privacy:
+// finché il dispositivo è in uso LastUsedTimeStop vale 0.
+func micOrCamInUse() bool {
+	const base = `Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\`
+	return capInUse(base+"microphone", true) || capInUse(base+"webcam", true)
+}
+
+func capInUse(path string, top bool) bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, path, registry.ENUMERATE_SUB_KEYS)
+	if err != nil {
+		return false
+	}
+	names, _ := k.ReadSubKeyNames(-1)
+	k.Close()
+	for _, n := range names {
+		if top && n == "NonPackaged" {
+			if capInUse(path+`\NonPackaged`, false) {
+				return true
+			}
+			continue
+		}
+		sk, err := registry.OpenKey(registry.CURRENT_USER, path+`\`+n, registry.QUERY_VALUE)
+		if err != nil {
+			continue
+		}
+		start, _, e1 := sk.GetIntegerValue("LastUsedTimeStart")
+		stop, _, e2 := sk.GetIntegerValue("LastUsedTimeStop")
+		sk.Close()
+		if e1 == nil && e2 == nil && start > 0 && stop == 0 {
+			return true
+		}
+	}
+	return false
 }

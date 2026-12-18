@@ -470,6 +470,7 @@ func (g *Game) catPlay() {
 	}
 	if c.hungry && c.st != catEat && c.on == p.On && math.Abs(c.X-p.X) < 50*s && p.Free() && p.StartFidget(fidPetCat, 140) {
 		c.st, c.timer, c.bowlX = catEat, 60*20, p.X+p.Dir*22*s
+		g.st.event("gatto")
 		c.Dir = math.Copysign(1, c.bowlX-c.X)
 		c.X = c.bowlX - c.Dir*7*s
 		g.say(p, pick(p, "Ecco la pappa, signore dell'ufficio.", "Croccantini serviti!", "Ok ok, ho capito: è ora."), 140)

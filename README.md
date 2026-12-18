@@ -110,6 +110,18 @@ comprese.
   va a prendere lo straccio.
 - **Ti cerca:** se non lo saluti da ore viene a bussare; se lo ignori per giorni, la prima volta te lo fa
   notare. Impara le tue pause ("Di solito verso le 16 fai pausa") e le tue serate lunghe.
+- **Rispetta le tue riunioni:** quando microfono o webcam sono accesi si mette le cuffie e sta zitto. Niente
+  fumetti, niente colleghi; i tuoi promemoria si vedono lo stesso.
+- **Segue quello che fai:** programma con te, nel terminale ti ricorda di non lanciare `rm -rf`, coi
+  documenti prepara grafici, in chat ti lascia leggere, nel browser si legge un libro.
+- **Incidenti in produzione:** ogni tanto il server prende fuoco e hai 20 secondi per cliccare tutte le
+  fiamme. Il tempo record finisce nelle statistiche.
+- **Feste e stagioni:** albero di Natale, zucca di Halloween, ventilatore d'estate, auguri a Natale,
+  Capodanno, San Valentino e Ferragosto.
+- **Sogni e diario:** quando dorme sogna le cose successe oggi; alle 18 ti lascia il diario della giornata, e
+  la settimana si vede nelle statistiche.
+- **Guardaroba:** felpa del team, cuffie, occhiali, cappellino e casco da pompiere si sbloccano con gli
+  obiettivi. Quando piove mette l'impermeabile giallo.
 - **Ricordi:** biglietti dopo una settimana, un mese, cento giorni. Ogni obiettivo sbloccato diventa una foto
   ricordo in posa, salvata in `ricordi/` (dentro c'è solo lui: le tue finestre no).
 
@@ -152,6 +164,8 @@ comprese.
 | Menu delle azioni | Doppio clic sul personaggio |
 | Saluto e battuta | Clic sul personaggio |
 | Pallina da calciare | Doppio clic → Lancia la pallina, poi clicca la pallina |
+| Vestiti | Doppio clic → Guardaroba |
+| Mini-gioco incidente | Doppio clic → Simula un incidente, poi clicca le fiamme |
 | Post-it su una finestra | Copia un testo, doppio clic → Post-it sulla finestra (clic sul post-it per staccarlo) |
 | Mostra o nascondi | `Ctrl+Alt+D` |
 | Strumenti sugli appunti | `Ctrl+Alt+J` |
@@ -195,6 +209,7 @@ go test ./...
 | `npc.go` | Bisogni, giornata, rapporto, ricordi, angolo ufficio |
 | `vivo.go` | Carattere, umore nel passo, reazioni a catena, abitudini, pallina, post-it, foto ricordo |
 | `colleghi.go` | Dialoghi e ricorrenze dei colleghi |
+| `extra.go` | Riunioni, incidenti, feste, sogni, diario, guardaroba |
 | `cat.go` | Il gatto: percorso a tappe e interazioni |
 | `life.go`, `alive.go` | Umore, energia, reazioni alle app e al calendario |
 | `tools.go`, `clip.go` | Jiggler, pomodoro, timer, promemoria, appunti |

@@ -67,17 +67,29 @@ func appCategory(exe, title string) string {
 		return "call"
 	case has("vlc.exe", "youtube", "netflix", "twitch", "prime video", "disney+"):
 		return "video"
+	case has("windowsterminal.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "wt.exe", "putty.exe", "mobaxterm.exe"):
+		return "terminal"
+	case has("winword.exe", "excel.exe", "powerpnt.exe", "onenote.exe"):
+		return "office"
+	case has("slack.exe", "discord.exe", "whatsapp.exe", "telegram.exe", "whatsapp"):
+		return "chat"
+	case has("chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe"):
+		return "browser"
 	}
 	return ""
 }
 
 var appActs = map[string]struct {
-	act  int
-	line string
+	act, secs int // azione e per quanto (al massimo)
+	line      string
 }{
-	"code":  {actLaptop, "Ah, si programma! Ti seguo."},
-	"call":  {actCall, "Shh, sono in call."},
-	"video": {actWatch, "Pausa video? Prendo i popcorn!"},
+	"code":     {actLaptop, 20 * 60, "Ah, si programma! Ti seguo."},
+	"call":     {actCall, 20 * 60, "Shh, sono in call."},
+	"video":    {actWatch, 20 * 60, "Pausa video? Prendo i popcorn!"},
+	"terminal": {actLaptop, 10 * 60, "Terminale aperto: occhio al rm -rf."},
+	"office":   {actLaptop, 10 * 60, "Documenti? Ti preparo i grafici per la riunione."},
+	"chat":     {actLook, 8, "Chi ti scrive? Dai, leggi pure."},
+	"browser":  {actRead, 5 * 60, "Navighi? Intanto mi leggo un libro."},
 }
 
 // lifeTick: da chiamare a ogni frame dopo i sensori di base.
@@ -141,6 +153,7 @@ func (g *Game) lifeTick() {
 		l.lastCoffee = g.tick
 		if !l.inCoffee {
 			l.st.Coffees++
+			l.st.Today.Coffees++
 			g.feel(0.15)
 		}
 	}
@@ -152,6 +165,7 @@ func (g *Game) lifeTick() {
 	// statistiche: tempo di lavoro e strada fatta (circa 40 px logici per metro)
 	if !p.Away {
 		l.st.Seconds++
+		l.st.Today.Seconds++
 	}
 	if d := p.Dist - l.lastDist; d > 0 {
 		l.st.Meters += d / s / 40
@@ -162,6 +176,12 @@ func (g *Game) lifeTick() {
 		g.feel(0.2)
 		g.confetti(p.X, p.Y-60*s)
 		g.photo(a.name)
+		l.st.event("obiettivo:" + a.name)
+		for _, it := range wardrobe {
+			if it.needs == a.name {
+				g.note(p, "Nuovo vestito nel guardaroba: "+it.name+"!\n(doppio clic → Guardaroba)", 400)
+			}
+		}
 	}
 	if g.tick%(60*30) == 0 {
 		l.st.save()
@@ -216,8 +236,12 @@ func (g *Game) lifeTick() {
 			l.appCat = cat
 			g.cool["app"] = 0
 		}
-		if a, ok := appActs[cat]; ok && !(p.St == idle && p.Act == a.act) && p.Free() && g.ready("app", 60*60) {
-			p.StartAct(a.act, 60*60*20)
+		again := 60 * 60 // programmare, call e video li segue sempre; il resto ogni tanto
+		if a := appActs[cat]; a.secs < 20*60 {
+			again = 60 * 60 * 20
+		}
+		if a, ok := appActs[cat]; ok && !(p.St == idle && p.Act == a.act) && p.Free() && g.ready("app", again) {
+			p.StartAct(a.act, 60*a.secs)
 			l.appAct = a.act
 			g.say(p, a.line, 160)
 		}

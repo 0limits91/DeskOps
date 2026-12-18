@@ -151,6 +151,7 @@ const (
 	fidBelly  // mano sulla pancia che brontola
 	fidTap    // tamburella con le dita (si annoia)
 	fidPose   // in posa per la foto ricordo
+	fidFan    // si fa aria con la mano (fa caldo)
 )
 
 // carichi portati camminando

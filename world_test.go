@@ -272,7 +272,8 @@ func TestCategoriaApp(t *testing.T) {
 		{"code.exe", "main.go - Visual Studio Code"}: "code",
 		{"ms-teams.exe", "Chat | Microsoft Teams"}:   "call",
 		{"chrome.exe", "Lofi beats - YouTube"}:       "video",
-		{"chrome.exe", "Gmail"}:                      "",
+		{"chrome.exe", "Gmail"}:                      "browser",
+		{"explorer.exe", "Documenti"}:                "",
 	}
 	for in, want := range cases {
 		if got := appCategory(in[0], in[1]); got != want {

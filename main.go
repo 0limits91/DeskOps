@@ -92,6 +92,7 @@ type Game struct {
 	npc
 	vivo
 	alive
+	extra
 	tools
 }
 
@@ -152,6 +153,7 @@ func (g *Game) Update() error {
 	g.aliveTick()
 	g.npcTick()
 	g.vivoTick()
+	g.extraTick()
 	p := g.pet
 	if g.set.Hack && g.pending != 0 && p.StartHack(g.pending, &g.world) {
 		g.pending = 0
@@ -569,6 +571,9 @@ func (g *Game) updateColleague() {
 	p, w, s := g.pet, &g.world, g.world.S
 	c := g.colleague
 	if c == nil {
+		if g.meeting {
+			return
+		}
 		if p.Free() && p.On == 0 {
 			g.occasions()
 		}
@@ -600,6 +605,8 @@ func (g *Game) updateColleague() {
 		}
 		if math.Abs(c.X-p.X) < 45*s {
 			g.colPhase, c.St, g.colIdx = 1, idle, 0
+			g.st.Today.Visits++
+			g.st.event("visita:" + v.short())
 			g.colScript = g.script(v)
 			c.Timer = len(g.colScript) * lineFrames
 			p.Dir = math.Copysign(1, c.X-p.X)
@@ -750,10 +757,13 @@ func (g *Game) handleMouse() {
 	case g.statsHit(cx, cy) && lb && !g.prevLB:
 		g.statsUntil = 0
 	case g.menu != nil && lb && !g.prevLB:
-		if i := g.menuHit(cx, cy); i >= 0 {
-			g.menu.items[i].do()
-		}
+		m, i := g.menu, g.menuHit(cx, cy)
 		g.menu = nil
+		if i >= 0 {
+			m.items[i].do() // può aprire un sotto-menu
+		}
+	case !over && lb && !g.prevLB && g.incHit(cx, cy) >= 0:
+		g.putOut(g.incHit(cx, cy))
 	case !over && lb && !g.prevLB && g.ballHit(cx, cy):
 		g.kickBall(cx)
 	case !over && lb && !g.prevLB && g.stickyHit(cx, cy):
@@ -809,7 +819,7 @@ func (g *Game) handleMouse() {
 			p.Dir = -p.Dir
 		}
 	}
-	g.setPass(!over && !onMenu && p.St != dragged && !g.press && !g.ballHit(cx, cy) && !g.stickyHit(cx, cy))
+	g.setPass(!over && !onMenu && p.St != dragged && !g.press && !g.ballHit(cx, cy) && !g.stickyHit(cx, cy) && g.incHit(cx, cy) < 0)
 }
 
 // openMenu: menu delle azioni, aperto col doppio clic sul personaggio.
@@ -877,6 +887,10 @@ func (g *Game) openMenu(x, y float64) {
 	}
 	if g.sticky == nil {
 		g.menu.items = append(g.menu.items, menuItem{"Post-it sulla finestra (dagli appunti)", g.attachSticky})
+	}
+	g.menu.items = append(g.menu.items, menuItem{"Guardaroba", func() { g.wardrobeMenu(x, y) }})
+	if g.inc == nil {
+		g.menu.items = append(g.menu.items, menuItem{"Simula un incidente", func() { busy(g.startIncident()) }})
 	}
 	if u := g.upd; u != nil {
 		g.menu.items = append(g.menu.items, menuItem{"Installa aggiornamento " + u[0], func() {
