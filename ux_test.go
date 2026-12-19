@@ -89,3 +89,50 @@ func TestGuardarobaBloccato(t *testing.T) {
 		t.Fatalf("sbloccati %d, bloccati %d", on, off)
 	}
 }
+
+func TestCIUltimaConclusa(t *testing.T) {
+	runs := []ciRun{{ID: 9, Status: "in_progress"}, {ID: 8, Status: "completed", Conclusion: "cancelled"},
+		{ID: 7, Status: "completed", Conclusion: "failure", Name: "build"}, {ID: 6, Status: "completed", Conclusion: "success"}}
+	if r, ok := newestFinished(runs, 0); !ok || r.ID != 7 {
+		t.Fatalf("doveva prendere la 7: %+v", r)
+	}
+	if _, ok := newestFinished(runs, 7); ok {
+		t.Fatal("la 7 era già stata detta")
+	}
+}
+
+func TestCommentoCommit(t *testing.T) {
+	p := NewPet(0, 1)
+	tue := time.Date(2026, 12, 15, 10, 0, 0, 0, time.Local)
+	fri := time.Date(2026, 12, 18, 18, 0, 0, 0, time.Local)
+	if l := commitLine(p, "fix login", tue); !strings.Contains(strings.ToLower(l), "fix") {
+		t.Fatalf("fix: %q", l)
+	}
+	if l := commitLine(p, "aggiunge la pagina utenti", fri); !strings.Contains(l, "venerdì") {
+		t.Fatalf("venerdì: %q", l)
+	}
+	if l := commitLine(p, "wip", tue); !strings.Contains(l, "WIP") {
+		t.Fatalf("wip: %q", l)
+	}
+}
+
+func TestImpostazioniCIeChat(t *testing.T) {
+	f := newForm(defaultSettings())
+	f.ci, f.git, f.key = "me/app/", ` "D:\progetti\app" `, " sk-test "
+	s, err := f.result()
+	if err != "" || s.CIRepo != "me/app" || s.GitDir != `D:\progetti\app` || s.AIKey != "sk-test" {
+		t.Fatalf("%q %+v", err, s)
+	}
+	f.ci = "solo-nome"
+	if _, err := f.result(); err == "" {
+		t.Fatal("CI senza proprietario/nome accettata")
+	}
+	g := &Game{st: &stats{}, set: defaultSettings()}
+	g.set.Name, g.set.UserName = "Bit", "Francesca"
+	sys := g.chatSystem(time.Date(2026, 12, 15, 10, 30, 0, 0, time.Local))
+	for _, w := range []string{"Bit", "Francesca", "10:30", "martedì", "italiano"} {
+		if !strings.Contains(sys, w) {
+			t.Fatalf("manca %q nel contesto della chat", w)
+		}
+	}
+}

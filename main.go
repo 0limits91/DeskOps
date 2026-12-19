@@ -1,7 +1,7 @@
 // DeskOps: un DevOps che vive sopra le finestre. Si arrampica con scala e rampino, vola col jetpack,
 // "hackera" le finestre appena aperte e reagisce a quello che succede sul PC.
-// Trascinalo o lancialo col mouse, cliccalo per una battuta, doppio clic per il menu.
-// Icona nella barra di sistema per pausa, opzioni e uscita (anche dal menu del doppio clic).
+// Trascinalo o lancialo col mouse, cliccalo per una battuta, clic destro o doppio clic per il menu.
+// Icona nella barra di sistema per pausa, opzioni e uscita (anche dal menu del personaggio).
 package main
 
 import (
@@ -78,9 +78,10 @@ type Game struct {
 	form            *form    // impostazioni aperte
 	myLook          look     // aspetto scelto nelle impostazioni
 	restart         bool     // riavviare all'uscita (aggiornamento installato)
-	quit            bool     // "Esci" dal menu del doppio clic
+	quit            bool     // "Esci" dal menu del personaggio
 	upd             []string // aggiornamento disponibile: tag, url dell'eseguibile, url del .sha256
 	undo            *toast   // avviso "Annulla" dopo una cancellazione
+	lastPoke        int      // tick del tuo ultimo clic: durante il pomodoro risponde solo a te
 	welcome         bool     // primo avvio: dopo la guida chiede nome e città
 	warns           []string // avvisi da dire appena è libero (scorciatoie occupate, salvataggio fallito)
 	repass          int      // tick in cui riapplicare il passthrough (dopo un cambio di stile della finestra)
@@ -201,6 +202,10 @@ func (g *Game) start() {
 	g.poll.svc.set(g.set.Services)
 	updateRepo.Store(g.set.UpdateRepo)
 	startUpdater(g.cmds)
+	ciRepo.Store(g.set.CIRepo)
+	gitDir.Store(g.set.GitDir)
+	startCI(g.cmds)
+	startCommits(g.cmds)
 	startHotkey(g.cmds, g.hwnd)
 	startAudioWatch()
 	if !g.set.Guide && g.snap == nil { // al primo avvio mostra cosa sa fare, poi chiede due cose su di te
@@ -221,6 +226,9 @@ func (g *Game) start() {
 
 // command esegue un comando del menu nella barra di sistema; true per uscire.
 func (g *Game) command(c string) bool {
+	if !strings.Contains(c, ":") { // un clic tuo nel menu della barra: può rispondere anche se è concentrato
+		g.lastPoke = g.tick
+	}
 	switch c {
 	case "quit":
 		return true
@@ -291,6 +299,17 @@ func (g *Game) command(c string) bool {
 				traySet("update", f[0])
 				g.say(g.pet, "È uscito "+appName+" "+f[0]+"! Clic destro su di me (o sull'icona nella barra) → Installa aggiornamento.", 300)
 			}
+		case strings.HasPrefix(c, "ci:"):
+			g.ciResult(strings.Split(c[3:], "\n"))
+		case strings.HasPrefix(c, "commit:"):
+			g.st.event("commit")
+			g.say(g.pet, commitLine(g.pet, c[7:], time.Now()), 220)
+		case strings.HasPrefix(c, "chat:"):
+			g.lastPoke = g.tick
+			g.say(g.pet, c[5:], 60*20)
+		case strings.HasPrefix(c, "chatfail:"):
+			g.lastPoke = g.tick
+			g.say(g.pet, "Non riesco a pensare: "+c[9:]+".", 240)
 		case strings.HasPrefix(c, "geo:"):
 			g.cityFound(strings.Split(c[4:], "\n"))
 		case strings.HasPrefix(c, "warn:"): // avvisi da altri thread: li dice quando ha finito di arrivare
@@ -596,7 +615,7 @@ func (g *Game) updateColleague() {
 	p, w, s := g.pet, &g.world, g.world.S
 	c := g.colleague
 	if c == nil {
-		if g.meeting {
+		if g.meeting || g.focusing() { // in riunione o durante un pomodoro i colleghi non passano
 			return
 		}
 		if p.Free() && p.On == 0 {
@@ -771,6 +790,9 @@ func (g *Game) handleMouse() {
 	fx, fy := p.Feet()
 	over := !p.Away && math.Abs(cx-fx) < 12*s && cy > fy-64*s && cy < fy+2*s
 	onMenu := g.menuHit(cx, cy) >= 0 || g.statsHit(cx, cy) || g.guideHit(cx, cy) || g.formHit(cx, cy) || g.toastHit(cx, cy)
+	if lb && !g.prevLB {
+		g.lastPoke = g.tick
+	}
 	rb := rightButtonDown()
 	rClick := rb && !g.prevRB
 	g.prevRB = rb
@@ -875,6 +897,9 @@ func (g *Game) openMenu(x, y float64) {
 		it("Tempo e promemoria  ›", func() { g.subMenu(x, y, g.timeItems()) }),
 		it("Guardaroba  ›", func() { g.wardrobeMenu(x, y) }),
 	}}
+	if g.set.AIChat {
+		g.menu.items = append(g.menu.items, it("Parla con lui...", g.openChat))
+	}
 	if u := g.upd; u != nil {
 		g.menu.items = append(g.menu.items, it("Installa aggiornamento "+u[0], g.installUpdate))
 	}

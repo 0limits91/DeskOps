@@ -4,9 +4,11 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unsafe"
 
@@ -296,4 +298,16 @@ func serviceName(u string) string {
 		return p.Host
 	}
 	return u
+}
+
+// gitHead: hash e messaggio dell'ultimo commit della cartella, chiedendolo a git senza aprire finestre.
+func gitHead(dir string) (hash, subject string, ok bool) {
+	cmd := exec.Command("git", "-C", dir, "log", "-1", "--format=%H%x00%s")
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000} // CREATE_NO_WINDOW
+	out, err := cmd.Output()
+	if err != nil {
+		return "", "", false
+	}
+	hash, subject, ok = strings.Cut(strings.TrimSpace(string(out)), "\x00")
+	return
 }

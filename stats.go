@@ -77,9 +77,9 @@ func (s *stats) rollDay(now time.Time) bool {
 func (s *stats) greeting(now time.Time, name string) string {
 	if s.LastSeen.IsZero() {
 		if name != "" {
-			return "Piacere, sono " + name + ", il tuo DevOps! Doppio clic su di me per il menu."
+			return "Piacere, sono " + name + ", il tuo DevOps! Clic destro su di me per il menu."
 		}
-		return "Piacere, sono il tuo DevOps! Doppio clic su di me per il menu."
+		return "Piacere, sono il tuo DevOps! Clic destro su di me per il menu."
 	}
 	if days := int(now.Sub(s.LastSeen).Hours() / 24); days >= 2 {
 		return fmt.Sprintf("Bentornato! Mancavi da %d giorni.", days)

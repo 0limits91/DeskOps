@@ -34,6 +34,7 @@ type formRow struct {
 	ch           *int
 	opts         []string
 	help         string // spiegazione mostrata in basso quando ci passi sopra
+	secret       bool   // campo nascosto (chiave): si vedono solo pallini
 }
 
 // form: la finestra delle impostazioni. Lavora su una copia, che diventa effettiva solo con Salva.
@@ -43,6 +44,8 @@ type form struct {
 	name, repo, you  string
 	title            string
 	memo             bool // modulo del promemoria invece delle impostazioni
+	chat             bool // casella per parlare con lui (usa memoText)
+	ci, git, key     string
 	welcome          bool // primo avvio: solo le domande essenziali
 	memoText, memoAt string
 	cols             [2][]formRow
@@ -103,7 +106,7 @@ const (
 
 func newForm(s settings) *form {
 	f := &form{title: "Impostazioni", s: s, city: s.City, svc: strings.Join(s.Services, ", "),
-		bd: birthdayText(s.Birthday), name: s.Name, repo: s.UpdateRepo, you: s.UserName}
+		bd: birthdayText(s.Birthday), name: s.Name, repo: s.UpdateRepo, you: s.UserName, ci: s.CIRepo, git: s.GitDir, key: s.AIKey}
 	l := &f.s.Look
 	f.cols[0] = []formRow{
 		{label: "Personaggio", kind: rowHead},
@@ -137,6 +140,15 @@ func newForm(s settings) *form {
 			help: "Indirizzi web separati da virgola, controllati ogni minuto: se uno non risponde, il rack diventa rosso."},
 		{label: "Aggiornamenti da", kind: rowText, txt: &f.repo,
 			help: "Repository GitHub (proprietario/nome) da cui proporti le versioni nuove. Vuoto: nessun controllo."},
+		{label: "DevOps e IA", kind: rowHead},
+		{label: "CI da seguire", kind: rowText, txt: &f.ci,
+			help: "Repository GitHub pubblico (proprietario/nome): esulta quando le Actions passano, spegne l'incendio quando falliscono."},
+		{label: "Cartella git", kind: rowText, txt: &f.git,
+			help: "Percorso di un tuo progetto git, per esempio D:\\progetti\\app: commenta ogni tuo commit. Tutto in locale."},
+		{label: "Chat con l'IA", kind: rowBool, b: &f.s.AIChat,
+			help: "Aggiunge \"Parla con lui\" al menu: risponde Claude, nel personaggio. Quello che scrivi va ad Anthropic."},
+		{label: "Chiave Anthropic", kind: rowText, txt: &f.key, secret: true,
+			help: "Facoltativa: senza, usa ANTHROPIC_API_KEY o il login di \"ant auth login\". Resta salvata in chiaro in deskops.json."},
 		{label: "Comportamento", kind: rowHead},
 		{label: "Hackera finestre", kind: rowBool, b: &f.s.Hack, help: "Quando apri una finestra nuova, lui finge di hackerarla."},
 		{label: "Suoni", kind: rowBool, b: &f.s.Sound, help: "Tastiera, jetpack, passi e una voce a sillabe."},
@@ -199,6 +211,12 @@ func (f *form) result() (settings, string) {
 	}
 	s.Services = strings.FieldsFunc(f.svc, func(r rune) bool { return r == ',' || r == ';' || r == ' ' })
 	s.UpdateRepo = strings.Trim(strings.TrimSpace(f.repo), "/")
+	s.CIRepo = strings.Trim(strings.TrimSpace(f.ci), "/")
+	if s.CIRepo != "" && strings.Count(s.CIRepo, "/") != 1 {
+		return s, "CI: scrivi proprietario/nome del repository GitHub."
+	}
+	s.GitDir = strings.Trim(strings.TrimSpace(f.git), "\"")
+	s.AIKey = strings.TrimSpace(f.key)
 	if s.UpdateRepo != "" && strings.Count(s.UpdateRepo, "/") != 1 {
 		return s, "Aggiornamenti: scrivi proprietario/nome del repository GitHub."
 	}
@@ -232,6 +250,16 @@ func (g *Game) closeSettings() {
 // formSave: Salva o Invio.
 func (g *Game) formSave() {
 	f := g.form
+	if f.chat {
+		txt := strings.TrimSpace(f.memoText)
+		if txt == "" {
+			f.err = "Scrivi qualcosa."
+			return
+		}
+		g.closeSettings()
+		g.sendChat(txt)
+		return
+	}
 	if f.memo {
 		m, err := f.memoResult(time.Now())
 		if err != "" {
@@ -291,6 +319,8 @@ func (g *Game) applySettings(s settings) {
 	g.poll.svc.set(s.Services)
 	g.updateWear()
 	updateRepo.Store(s.UpdateRepo)
+	ciRepo.Store(s.CIRepo)
+	gitDir.Store(s.GitDir)
 	for name, on := range map[string]bool{"hack": s.Hack, "sound": s.Sound, "cat": s.Cat, "push": s.Push, "presence": s.JigglePresence} {
 		syncTray(name, on)
 	}
@@ -609,6 +639,9 @@ func (g *Game) drawForm(dst *ebiten.Image) {
 					strokePath(dst, roundRect(cx, fy, cw, fh, 5*dpi), 1.5*dpi, orange)
 				}
 				v := []rune(*r.txt)
+				if r.secret {
+					v = []rune(strings.Repeat("•", len(v)))
+				}
 				cur := len(v)
 				if focused {
 					cur = min(f.cur, len(v))

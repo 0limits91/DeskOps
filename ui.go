@@ -47,6 +47,9 @@ func (g *Game) say(p *Pet, s string, frames int) {
 	if g.meeting { // in riunione: niente fumetti né voce
 		return
 	}
+	if g.focusing() && g.tick-g.lastPoke > 180 { // pomodoro: parla solo se gli hai appena chiesto qualcosa
+		return
+	}
 	keep := g.bubbles[:0]
 	for _, b := range g.bubbles {
 		if b.who != p && b.until > g.tick {
@@ -56,8 +59,11 @@ func (g *Game) say(p *Pet, s string, frames int) {
 	g.bubbles = append(keep, bubble{p, s, g.tick + frames, false})
 	if g.set.Sound && g.snd != nil && frames < 1<<20 {
 		pitch := 250 + 70*g.mood // voce più acuta se è contento
-		if p != g.pet {
-			pitch = map[bool]float64{true: 360, false: 190}[g.visitor.look.longHair]
+		switch p {
+		case g.colleague:
+			pitch = voicePitch(g.visitor.name)
+		case g.buddy:
+			pitch = voicePitch(g.buddyV.name)
 		}
 		g.snd.voice(s, pitch)
 	}
@@ -101,12 +107,20 @@ func strokePath(dst *ebiten.Image, p *vector.Path, w float64, c color.Color) {
 	vector.StrokePath(dst, p, &vector.StrokeOptions{Width: float32(w), LineJoin: vector.LineJoinRound}, op)
 }
 
+// voicePitch: ogni collega ha la sua voce.
+func voicePitch(name string) float64 {
+	if v, ok := map[string]float64{"Fabrizio": 185, "Andrea": 225, "Giulia": 380, "Marco": 160, "Luca": 300}[name]; ok {
+		return v
+	}
+	return 270
+}
+
 // note: come say, ma il fumetto è un post-it giallo.
 func (g *Game) note(p *Pet, s string, frames int) {
-	m := g.meeting
-	g.meeting = false // i promemoria si vedono anche in riunione
+	m, k := g.meeting, g.lastPoke
+	g.meeting, g.lastPoke = false, g.tick // i promemoria si vedono anche in riunione e durante il pomodoro
 	g.say(p, s, frames)
-	g.meeting = m
+	g.meeting, g.lastPoke = m, k
 	g.bubbles[len(g.bubbles)-1].note = true
 }
 

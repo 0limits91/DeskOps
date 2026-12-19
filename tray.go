@@ -41,6 +41,12 @@ type settings struct {
 	Services []string `json:"services,omitempty"`
 	// repository GitHub "proprietario/nome" da cui scaricare gli aggiornamenti (vuoto: nessun controllo)
 	UpdateRepo string `json:"updateRepo,omitempty"`
+	// repository GitHub pubblico di cui seguire le Actions, e cartella git di cui commentare i commit
+	CIRepo string `json:"ciRepo,omitempty"`
+	GitDir string `json:"gitDir,omitempty"`
+	// chat con Claude: va attivata; chiave facoltativa (altrimenti ANTHROPIC_API_KEY o "ant auth login")
+	AIChat bool   `json:"aiChat"`
+	AIKey  string `json:"aiKey,omitempty"`
 	// promemoria post-it in attesa, in ordine di orario
 	Memos []memo `json:"memos,omitempty"`
 }

@@ -198,7 +198,10 @@ comprese.
 |---|---|
 | **Tieni sveglio il PC** | Sempre, per 1, 2 o 4 ore, o fino alle 18. Si ferma col PC bloccato. |
 | **Modalità presenza** | Dopo qualche minuto fermo dà una spintarella al cursore. ⚠️ Verifica che la tua azienda lo permetta. |
-| **Pomodoro** | 25 + 5 minuti (configurabili), con consigli in pausa: acqua, schiena, sguardo lontano. |
+| **Pomodoro** | 25 + 5 minuti (configurabili). Mentre lavori sta zitto e i colleghi non passano; in pausa consigli: acqua, schiena, sguardo lontano. |
+| **CI di GitHub** | Scrivi un repository pubblico nelle impostazioni: quando le Actions passano esulta, quando falliscono spegne l'incendio dicendo quale workflow. |
+| **Commit locali** | Indica una cartella git: commenta ogni tuo commit ("Ancora un 'fix'?"), e il venerdì sera ti fa notare l'orario. Tutto in locale. |
+| **Parla con lui** | Facoltativo: attiva "Chat con l'IA" e gli scrivi dal menu; risponde Claude, nel personaggio. Usa la tua chiave Anthropic, `ANTHROPIC_API_KEY` o `ant auth login`. |
 | **Timer** | 5, 10 o 15 minuti dal menu → Tempo e promemoria. |
 | **Promemoria** | Un post-it giallo all'ora scelta (`15:30`) o tra qualche minuto (`+10`). Restano salvati; nel menu li vedi tutti e li cancelli uno per uno. |
 | **Appunti per sviluppatori** | `Ctrl+Alt+J`: formatta o compatta JSON, decodifica Base64 e JWT (con la scadenza), converte i timestamp Unix. |
@@ -236,6 +239,9 @@ La guida completa è dentro l'app: barra di sistema → **Guida alle funzionalit
 - **Meteo:** solo se scrivi una città nelle impostazioni. Il nome della città va a
   [Open-Meteo](https://open-meteo.com/) per trovarne le coordinate, poi si chiede il meteo di quelle coordinate.
 - **Servizi:** controlla solo gli indirizzi che scrivi tu.
+- **CI:** solo se scrivi un repository; chiede a GitHub le ultime esecuzioni ogni 2 minuti, senza token.
+- **Chat con l'IA:** spenta di default. Se la accendi, quello che gli scrivi (con nome, ora e un riassunto della
+  giornata) va ad Anthropic. La chiave, se la metti nelle impostazioni, resta in chiaro in `deskops.json`.
 - **Aggiornamenti:** solo se imposti un repository GitHub. DeskOps **propone** la nuova versione, la installi
   tu dal menu, e solo se l'impronta SHA-256 allegata alla release corrisponde.
 - Finestre attive, volume, batteria e appunti vengono letti **in locale** e non lasciano mai il PC.

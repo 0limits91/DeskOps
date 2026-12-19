@@ -179,7 +179,7 @@ func (g *Game) lifeTick() {
 		l.st.event("obiettivo:" + a.name)
 		for _, it := range wardrobe {
 			if it.needs == a.name {
-				g.note(p, "Nuovo vestito nel guardaroba: "+it.name+"!\n(doppio clic → Guardaroba)", 400)
+				g.note(p, "Nuovo vestito nel guardaroba: "+it.name+"!\n(clic destro su di me → Guardaroba)", 400)
 			}
 		}
 	}

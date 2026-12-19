@@ -82,8 +82,11 @@ func (g *Game) pomoStart() {
 	g.pomoOn, g.pomoRest, g.pomoN = true, false, 1
 	g.pomoEnd = time.Now().Add(time.Duration(g.set.PomoWork) * time.Minute)
 	syncTray("pomo", true)
-	g.say(g.pet, fmt.Sprintf("Pomodoro 1: %d minuti di concentrazione. Ti avviso io.", g.set.PomoWork), 200)
+	g.say(g.pet, fmt.Sprintf("Pomodoro 1: %d minuti di concentrazione. Sto zitto e ti avviso io.", g.set.PomoWork), 200)
 }
+
+// focusing: lavoro del pomodoro in corso, niente chiacchiere né visite.
+func (g *Game) focusing() bool { return g.pomoOn && !g.pomoRest }
 
 func (g *Game) pomoStop() {
 	g.pomoOn = false
@@ -149,14 +152,14 @@ func (g *Game) toolsTick() {
 				brk *= 3
 			}
 			t.pomoEnd = now.Add(time.Duration(brk) * time.Minute)
-			g.say(p, breakTips[(t.pomoN-1)%len(breakTips)], 300)
+			g.note(p, breakTips[(t.pomoN-1)%len(breakTips)], 300)
 			p.EndAct(actSleep)
 			p.StartFidget(fidStretch, 90)
 		} else {
 			t.pomoRest = false
 			t.pomoN++
 			t.pomoEnd = now.Add(time.Duration(g.set.PomoWork) * time.Minute)
-			g.say(p, fmt.Sprintf("Si riparte! Pomodoro %d.", t.pomoN), 200)
+			g.note(p, fmt.Sprintf("Si riparte! Pomodoro %d: sto zitto per %d minuti.", t.pomoN, g.set.PomoWork), 200)
 		}
 		g.ding()
 	}
