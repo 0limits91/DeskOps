@@ -329,7 +329,7 @@ func (g *Game) drawIncident(screen *ebiten.Image) {
 	}
 	left := (inc.until - g.tick) / 60
 	fx, fy := g.pet.Feet()
-	g.uiText(screen, fmt.Sprintf("Incidente: %d s", left), fx-40*s/zoom, fy-110*s, 14, color.RGBA{0xE0, 0x30, 0x30, 0xff})
+	g.uiText(screen, fmt.Sprintf("Incidente: %d s", left), fx-40*s/zoom, fy-150*s, 14, color.RGBA{0xE0, 0x30, 0x30, 0xff})
 }
 
 // drawHoliday: l'addobbo del periodo, accanto all'angolo ufficio.

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"image"
 	"image/color"
 	"math"
 
@@ -111,6 +112,7 @@ func (g *Game) note(p *Pet, s string, frames int) {
 
 func (g *Game) drawBubbles(dst *ebiten.Image) {
 	dpi := g.world.S / zoom
+	var drawn []image.Rectangle
 	for _, b := range g.bubbles {
 		if b.until <= g.tick || b.who.Away || (b.who == g.pet && g.pet.St == dragged) {
 			continue
@@ -122,6 +124,17 @@ func (g *Game) drawBubbles(dst *ebiten.Image) {
 		fx, fy := b.who.Feet()
 		x := clamp(fx-bw/2, 4, g.world.W-bw-4)
 		y := math.Max(4, fy-78*g.world.S-bh)
+		for moved := true; moved; { // due fumetti vicini: questo sale sopra l'altro
+			moved = false
+			box := image.Rect(int(x), int(y), int(x+bw), int(y+bh))
+			for _, o := range drawn {
+				if box.Overlaps(o) && y > 4 {
+					y, moved = math.Max(4, float64(o.Min.Y)-bh-6*dpi), true
+					break
+				}
+			}
+		}
+		drawn = append(drawn, image.Rect(int(x), int(y), int(x+bw), int(y+bh)))
 		tx := clamp(fx, x+12*dpi, x+bw-12*dpi)
 		var tail vector.Path
 		tail.MoveTo(float32(tx-6*dpi), float32(y+bh-1))

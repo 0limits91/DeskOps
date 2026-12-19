@@ -286,6 +286,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	g.drawGuide(screen)
 	g.drawForm(screen)
 	g.capturePhoto(screen)
+	g.snapDraw(screen)
 }
 
 // drawPet disegna g.cur con l'aspetto g.look.

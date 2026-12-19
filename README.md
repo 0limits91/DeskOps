@@ -13,7 +13,13 @@ decodifica i JWT dagli appunti.
 ![Ebitengine](https://img.shields.io/badge/Ebitengine-v2-E85D3C)
 ![Privacy](https://img.shields.io/badge/dati-solo%20in%20locale-2EA043)
 
-[Installazione](#-installazione) · [Cosa sa fare](#-cosa-sa-fare) · [Comandi](#%EF%B8%8F-comandi) · [Privacy](#-privacy) · [Sviluppo](#%EF%B8%8F-sviluppo)
+[Galleria](#-galleria) · [Installazione](#-installazione) · [Cosa sa fare](#-cosa-sa-fare) · [Comandi](#%EF%B8%8F-comandi) · [Privacy](#-privacy) · [Sviluppo](#%EF%B8%8F-sviluppo)
+
+<br>
+
+<img src="docs/img/jetpack.gif" alt="DeskOps vola col jetpack da una finestra all'altra" width="820">
+
+<sub>Le immagini sono catturate dall'app stessa, su un desktop dimostrativo.</sub>
 
 </div>
 
@@ -30,7 +36,26 @@ dei bisogni e una memoria. E fa anche cose utili.
   chiudi sotto i piedi (e se la lega al dito). Reagisce a notifiche, CPU, rete, batteria e volume.
 - 🧰 **Utile:** tieni-sveglio (MouseJiggler), pomodoro, timer, promemoria, controllo dei servizi web,
   strumenti sugli appunti per sviluppatori.
+- 🧠 **Ragiona:** sceglie cosa fare a punteggio, impara le tue abitudini al PC e non ripete sempre le stesse
+  battute.
 - 🔒 **Rispettoso:** niente telemetria, niente account. Tutto resta sul tuo PC.
+
+## 📸 Galleria
+
+<table>
+<tr>
+<td width="50%"><img src="docs/img/angolo.png" alt="Al lavoro nell'angolo ufficio con il gatto"><br><sub><b>Angolo ufficio</b>: pianta, lavagna, macchinetta, libreria e albero di Natale. Il gatto non lo molla mai.</sub></td>
+<td width="50%"><img src="docs/img/colleghi.png" alt="Fabrizio e Andrea passano a trovarlo"><br><sub><b>Colleghi</b>: Fabrizio e Andrea passano per un caffè e una discussione sull'architettura.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/img/incidente.png" alt="Incidente in produzione: fiamme da cliccare"><br><sub><b>Incidente in produzione</b>: hai 20 secondi per cliccare tutte le fiamme.</sub></td>
+<td><img src="docs/img/guardaroba.png" alt="Felpa rossa e occhiali dal guardaroba"><br><sub><b>Guardaroba</b>: vestiti sbloccati con gli obiettivi.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/img/pallina.png" alt="Gioca con la pallina"><br><sub><b>Pallina</b>: tirala, lui la rincorre e te la ricalcia.</sub></td>
+<td><img src="docs/img/sogno.png" alt="Dorme e sogna la giornata"><br><sub><b>Sogni</b>: quando dorme rivede le cose successe oggi.</sub></td>
+</tr>
+</table>
 
 ## 📦 Installazione
 
@@ -87,10 +112,54 @@ comprese.
   caffè, lavagna, un libro o un pisolino.
 - **Giornata:** stand-up, caffè delle 11, pranzo, riunione del martedì e giovedì, merenda. Arriva e va a
   casa agli orari che scegli.
+- **Carattere suo:** al primo avvio diventa nottambulo o mattiniero, ordinato o disordinato, chiacchierone o
+  silenzioso. Cambiano energia, battute e quanto spesso combina guai.
+- **Si vede come sta:** pancia che brontola, palpebre a metà e passo lento quando ha sonno, dita che
+  tamburellano quando si annoia. Se è contento saltella e fischietta, se è giù cammina a spalle basse, se è
+  arrabbiato pesta i piedi.
+- **Reazioni a catena:** inciampa, il gatto scappa spaventato e lui lo rincorre; il caffè finisce per terra e
+  va a prendere lo straccio.
+- **Sogni e diario:** quando dorme sogna le cose successe oggi; alle 18 ti lascia il diario della giornata, e
+  la settimana si vede nelle statistiche.
+- **Guardaroba:** felpa del team, cuffie, occhiali, cappellino e casco da pompiere si sbloccano con gli
+  obiettivi. Quando piove mette l'impermeabile giallo.
+
+</details>
+
+<details>
+<summary><b>🧠 Ragiona e impara</b></summary>
+
+- **Ragiona, non tira i dadi:** sceglie cosa fare dando un punteggio a ogni azione in base a energia, noia,
+  sete, umore e al programma che usi, e scarta quello che ha appena fatto. Le frasi non si ripetono a breve.
+- **Impara le tue abitudini al PC:** si accorge che dopo Outlook apri sempre Teams ("Scommetto che adesso
+  apri Teams"), impara a che ora del giorno iniziano le riunioni e ti avvisa qualche minuto prima. Commenta
+  il progetto e il tipo di file aperti in VS Code, Cursor e negli IDE JetBrains.
+- **Segue quello che fai:** programma con te, nel terminale ti ricorda di non lanciare `rm -rf`, coi
+  documenti prepara grafici, in chat ti lascia leggere, nel browser si legge un libro.
+- **Rispetta le tue riunioni:** quando microfono o webcam sono accesi si mette le cuffie e sta zitto. Niente
+  fumetti, niente colleghi; i tuoi promemoria si vedono lo stesso.
+- **Gioca con le finestre:** si nasconde dietro quella in primo piano e sbuca fuori a fare cucù; se trascini
+  la finestra su cui sta, allarga le braccia e fa surf.
+
+</details>
+
+<details>
+<summary><b>💛 Si ricorda di te</b></summary>
+
 - **Rapporto con te:** carezze e richiami lo fanno affezionare, e allora ti saluta per nome. I lanci lo
   rendono diffidente. Si ricorda tutto tra un avvio e l'altro.
+- **Ti cerca:** se non lo saluti da ore viene a bussare; se lo ignori per giorni, la prima volta te lo fa
+  notare. Impara le tue pause ("Di solito verso le 16 fai pausa") e le tue serate lunghe.
 - **Ricordi:** "Ieri hai lavorato fino a mezzanotte, oggi riposati un po'." · "È la terza volta che torni
   su Excel stamattina."
+- **Biglietti e foto:** biglietti dopo una settimana, un mese, cento giorni. Ogni obiettivo sbloccato diventa una foto
+  ricordo in posa, salvata in `ricordi/` (dentro c'è solo lui: le tue finestre no).
+
+</details>
+
+<details>
+<summary><b>🏢 Ufficio, colleghi e gatto</b></summary>
+
 - **Colleghi con carattere:** Fabrizio l'architetto, Andrea, Giulia la PM, Marco del QA e Luca dei sistemi
   (che inciampa sempre nel cavo). Fanno veri dialoghi, che cambiano con la simpatia: con Fabrizio scherza,
   con Marco discute. Festeggiano i compleanni con la torta, mandano cartoline dalle ferie e il venerdì si
@@ -101,36 +170,10 @@ comprese.
 - **Angolo ufficio:** pianta, lavagna, macchinetta del caffè e libreria arrivano con i giorni passati
   insieme, e lui li usa. La pianta cresce se la annaffia e appassisce se se ne dimentica; la lavagna si
   riempie durante la settimana e il lunedì si cancella.
-- **Carattere suo:** al primo avvio diventa nottambulo o mattiniero, ordinato o disordinato, chiacchierone o
-  silenzioso. Cambiano energia, battute e quanto spesso combina guai.
-- **Si vede come sta:** pancia che brontola, palpebre a metà e passo lento quando ha sonno, dita che
-  tamburellano quando si annoia. Se è contento saltella e fischietta, se è giù cammina a spalle basse, se è
-  arrabbiato pesta i piedi.
-- **Reazioni a catena:** inciampa, il gatto scappa spaventato e lui lo rincorre; il caffè finisce per terra e
-  va a prendere lo straccio.
-- **Ti cerca:** se non lo saluti da ore viene a bussare; se lo ignori per giorni, la prima volta te lo fa
-  notare. Impara le tue pause ("Di solito verso le 16 fai pausa") e le tue serate lunghe.
-- **Rispetta le tue riunioni:** quando microfono o webcam sono accesi si mette le cuffie e sta zitto. Niente
-  fumetti, niente colleghi; i tuoi promemoria si vedono lo stesso.
-- **Segue quello che fai:** programma con te, nel terminale ti ricorda di non lanciare `rm -rf`, coi
-  documenti prepara grafici, in chat ti lascia leggere, nel browser si legge un libro.
 - **Incidenti in produzione:** ogni tanto il server prende fuoco e hai 20 secondi per cliccare tutte le
   fiamme. Il tempo record finisce nelle statistiche.
 - **Feste e stagioni:** albero di Natale, zucca di Halloween, ventilatore d'estate, auguri a Natale,
   Capodanno, San Valentino e Ferragosto.
-- **Sogni e diario:** quando dorme sogna le cose successe oggi; alle 18 ti lascia il diario della giornata, e
-  la settimana si vede nelle statistiche.
-- **Guardaroba:** felpa del team, cuffie, occhiali, cappellino e casco da pompiere si sbloccano con gli
-  obiettivi. Quando piove mette l'impermeabile giallo.
-- **Ragiona, non tira i dadi:** sceglie cosa fare dando un punteggio a ogni azione in base a energia, noia,
-  sete, umore e al programma che usi, e scarta quello che ha appena fatto. Le frasi non si ripetono a breve.
-- **Impara le tue abitudini al PC:** si accorge che dopo Outlook apri sempre Teams ("Scommetto che adesso
-  apri Teams"), impara a che ora del giorno iniziano le riunioni e ti avvisa qualche minuto prima. Commenta
-  il progetto e il tipo di file aperti in VS Code, Cursor e negli IDE JetBrains.
-- **Gioca con le finestre:** si nasconde dietro quella in primo piano e sbuca fuori a fare cucù; se trascini
-  la finestra su cui sta, allarga le braccia e fa surf.
-- **Ricordi:** biglietti dopo una settimana, un mese, cento giorni. Ogni obiettivo sbloccato diventa una foto
-  ricordo in posa, salvata in `ricordi/` (dentro c'è solo lui: le tue finestre no).
 
 </details>
 
@@ -144,7 +187,7 @@ comprese.
 - Volume troppo alto: si tappa le orecchie. Audio muto: "shh".
 - Meteo vero: ombrello, neve, sciarpa. Si scrolla la pioggia di dosso e trema dal freddo.
 - Calendario: Natale, Halloween, fuochi a Capodanno, torta per il tuo compleanno.
-- Statistiche e 11 obiettivi da sbloccare (Pompiere, Maratoneta, Stacanovista…).
+- Statistiche, diario della settimana e 12 obiettivi da sbloccare (Pompiere, Maratoneta, Reperibile…).
 
 </details>
 
@@ -208,6 +251,14 @@ go vet ./...
 go test ./...
 ```
 
+Le immagini del README si rigenerano con la modalità snapshot: l'app mette in scena alcune situazioni su
+finestre finte e salva PNG e GIF. Cattura solo quello che disegna lei, sopra un desktop dimostrativo: le tue
+finestre non finiscono mai nelle immagini.
+
+```powershell
+$env:DESKOPS_SNAP = "$PWD\docs\img"; go run .; Remove-Item Env:DESKOPS_SNAP
+```
+
 | File | Contenuto |
 |---|---|
 | `main.go` | Ciclo di gioco, sensori del PC, menu, colleghi |
@@ -218,6 +269,7 @@ go test ./...
 | `colleghi.go` | Dialoghi e ricorrenze dei colleghi |
 | `extra.go` | Riunioni, incidenti, feste, sogni, diario, guardaroba |
 | `mind.go` | Sequenze di programmi, orari delle riunioni, commenti sull'editor, nascondino |
+| `snap.go` | Modalità snapshot per le immagini del README |
 | `cat.go` | Il gatto: percorso a tappe e interazioni |
 | `life.go`, `alive.go` | Umore, energia, reazioni alle app e al calendario |
 | `tools.go`, `clip.go` | Jiggler, pomodoro, timer, promemoria, appunti |

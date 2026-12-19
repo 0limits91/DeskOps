@@ -94,6 +94,7 @@ type Game struct {
 	alive
 	extra
 	mindState
+	snap *snapper // modalità snapshot per il README (DESKOPS_SNAP)
 	tools
 }
 
@@ -123,6 +124,7 @@ func (g *Game) Update() error {
 		g.start()
 	}
 	g.tick++
+	g.snapTick()
 	g.toolsTick()
 	if g.form != nil {
 		g.formKeys()
@@ -185,6 +187,7 @@ func (g *Game) start() {
 	icon.ReadPixels(rgba.Pix)
 	startTray(ico(rgba), g.set, g.cmds)
 	g.startLife()
+	startSnap(g)
 	if t := g.st.LastTouch; !t.IsZero() {
 		g.absentDays = int(time.Since(t).Hours() / 24)
 	}
@@ -310,6 +313,9 @@ func (g *Game) placeOnAllMonitors() {
 // refreshWindows legge finestre e monitor e li porta nelle coordinate dell'area di disegno.
 func (g *Game) refreshWindows() {
 	wins := visibleWindows()
+	if g.snap != nil && g.snap.wins != nil {
+		wins = nil // in modalità snapshot si usano solo le finestre finte
+	}
 	for i := range wins {
 		wins[i].L -= g.ox
 		wins[i].R -= g.ox
@@ -322,6 +328,10 @@ func (g *Game) refreshWindows() {
 		g.world.Floors = append(g.world.Floors, Rect{L: float64(r.Left) - g.ox, T: float64(r.Top) - g.oy, R: float64(r.Right) - g.ox, B: float64(r.Bottom) - g.oy})
 	}
 	g.world.Floor = math.Min(workAreaBottom()-g.oy, g.h)
+	if g.snap != nil && g.snap.wins != nil {
+		g.world.Wins = append(g.world.Wins[:0], g.snap.wins...)
+		return
+	}
 	g.spotNewWindows()
 }
 
@@ -384,7 +394,7 @@ func (g *Game) sensors() {
 		return
 	}
 	// inattività: si addormenta
-	if idleSeconds() > 120 && p.Free() && !sleeping {
+	if idleSeconds() > 120 && p.Free() && !sleeping && g.snap == nil {
 		p.StartAct(actSleep, 1<<30)
 	}
 	// CPU al massimo per 3 secondi: incendio nel rack
@@ -393,7 +403,7 @@ func (g *Game) sensors() {
 	} else {
 		g.cpuHot = 0
 	}
-	if g.cpuHot >= 3 && p.Free() && g.ready("fire", 60*120) {
+	if g.cpuHot >= 3 && p.Free() && g.snap == nil && g.ready("fire", 60*120) {
 		p.StartAct(actFire, 480)
 		g.st.Fires++
 		g.say(p, "CPU al 100%... va tutto bene.", 180)
@@ -916,7 +926,11 @@ func (g *Game) Layout(ow, oh int) (int, int) {
 			w, h = cw, ch
 		}
 	}
-	if k := s * zoom; g.world.S != k || g.world.W != float64(w) || g.h != float64(h) {
+	k := s * zoom
+	if g.snap != nil {
+		k *= 1.6 // snapshot per il README: personaggio più grande
+	}
+	if g.world.S != k || g.world.W != float64(w) || g.h != float64(h) {
 		g.world.S, g.world.W, g.h = k, float64(w), float64(h)
 		g.spark = newSpark(k)
 	}
