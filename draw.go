@@ -282,6 +282,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	g.drawTools(screen)
 	g.drawBubbles(screen)
 	g.drawMenu(screen)
+	g.drawToast(screen)
 	g.drawStats(screen)
 	g.drawGuide(screen)
 	g.drawForm(screen)

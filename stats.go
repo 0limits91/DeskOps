@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -108,10 +110,41 @@ var achievements = []achievement{
 	{"Reperibile", "risolvi 5 incidenti", func(s *stats) bool { return s.Incidents >= 5 }},
 }
 
-func statsPath() string {
-	exe, _ := os.Executable()
-	return filepath.Join(filepath.Dir(exe), "deskops-stats.json")
-}
+func statsPath() string { return filepath.Join(dataDir(), "deskops-stats.json") }
+
+// dataDir: la cartella dei dati. Accanto all'eseguibile se ci si può scrivere (comodo da copiare con l'app),
+// altrimenti (per esempio in Programmi) %APPDATA%\DeskOps, dove al primo uso si copiano i file vecchi.
+var dataDir = sync.OnceValue(func() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return "."
+	}
+	dir := filepath.Dir(exe)
+	probe := filepath.Join(dir, "deskops-prova.tmp")
+	if os.WriteFile(probe, nil, 0o644) == nil {
+		_ = os.Remove(probe)
+		return dir
+	}
+	cfg, err := os.UserConfigDir()
+	if err != nil {
+		return dir
+	}
+	alt := filepath.Join(cfg, "DeskOps")
+	if os.MkdirAll(alt, 0o755) != nil {
+		return dir
+	}
+	for _, f := range []string{"deskops.json", "deskops-stats.json"} {
+		if _, err := os.Stat(filepath.Join(alt, f)); os.IsNotExist(err) {
+			if b, err := os.ReadFile(filepath.Join(dir, f)); err == nil {
+				_ = os.WriteFile(filepath.Join(alt, f), b, 0o644)
+			}
+		}
+	}
+	return alt
+})
+
+// saveFailed: cartella in cui l'ultimo salvataggio non è riuscito; il gioco lo dice con un fumetto.
+var saveFailed atomic.Value
 
 func loadStats() *stats {
 	s := &stats{}
@@ -125,7 +158,12 @@ func (s *stats) save() {
 }
 
 // saveJSON scrive in un file temporaneo e poi lo rinomina: un crash a metà non lascia il file troncato.
-func saveJSON(path string, v any) error {
+func saveJSON(path string, v any) (err error) {
+	defer func() {
+		if err != nil {
+			saveFailed.Store(filepath.Dir(path))
+		}
+	}()
 	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err

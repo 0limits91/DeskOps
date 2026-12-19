@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,6 +50,7 @@ type Game struct {
 	hidden, paused  bool
 	dnd             bool // un'app è a schermo intero
 	prevLB, press   bool
+	prevRB          bool
 	pressX, pressY  float64
 	lastClick       int
 	grab            float64 // distanza piedi-cursore durante il trascinamento
@@ -78,6 +80,9 @@ type Game struct {
 	restart         bool     // riavviare all'uscita (aggiornamento installato)
 	quit            bool     // "Esci" dal menu del doppio clic
 	upd             []string // aggiornamento disponibile: tag, url dell'eseguibile, url del .sha256
+	undo            *toast   // avviso "Annulla" dopo una cancellazione
+	welcome         bool     // primo avvio: dopo la guida chiede nome e città
+	warns           []string // avvisi da dire appena è libero (scorciatoie occupate, salvataggio fallito)
 	repass          int      // tick in cui riapplicare il passthrough (dopo un cambio di stile della finestra)
 	buddy           *Pet     // secondo collega che a volte arriva insieme al primo
 	buddyV          visitor
@@ -129,6 +134,7 @@ func (g *Game) Update() error {
 	if g.form != nil {
 		g.formKeys()
 	}
+	g.warnTick()
 	if g.tick%120 == 0 {
 		g.placeOnAllMonitors()
 	}
@@ -197,8 +203,8 @@ func (g *Game) start() {
 	startUpdater(g.cmds)
 	startHotkey(g.cmds, g.hwnd)
 	startAudioWatch()
-	if !g.set.Guide { // al primo avvio mostra cosa sa fare
-		g.guideOn, g.set.Guide = true, true
+	if !g.set.Guide && g.snap == nil { // al primo avvio mostra cosa sa fare, poi chiede due cose su di te
+		g.guideOn, g.welcome, g.set.Guide = true, true, true
 		g.set.save()
 	}
 	if g.set.Sound {
@@ -236,6 +242,8 @@ func (g *Game) command(c string) bool {
 		}
 	case "settings":
 		g.openSettings()
+	case "install":
+		g.installUpdate()
 	case "memo":
 		g.openMemo()
 	case "hack-on", "hack-off":
@@ -280,8 +288,13 @@ func (g *Game) command(c string) bool {
 		case strings.HasPrefix(c, "update:"): // c'è una versione nuova: la propone, la installi tu dal menu
 			if f := strings.Split(c[7:], "\n"); len(f) == 3 {
 				g.upd = f
-				g.say(g.pet, "È uscito "+appName+" "+f[0]+"! Doppio clic su di me → Installa aggiornamento.", 300)
+				traySet("update", f[0])
+				g.say(g.pet, "È uscito "+appName+" "+f[0]+"! Clic destro su di me (o sull'icona nella barra) → Installa aggiornamento.", 300)
 			}
+		case strings.HasPrefix(c, "geo:"):
+			g.cityFound(strings.Split(c[4:], "\n"))
+		case strings.HasPrefix(c, "warn:"): // avvisi da altri thread: li dice quando ha finito di arrivare
+			g.warns = append(g.warns, c[5:])
 		case strings.HasPrefix(c, "sticky:"):
 			g.stickyCmd(c[7:])
 		case strings.HasPrefix(c, "updatefail:"):
@@ -757,7 +770,10 @@ func (g *Game) handleMouse() {
 	lb := leftButtonDown()
 	fx, fy := p.Feet()
 	over := !p.Away && math.Abs(cx-fx) < 12*s && cy > fy-64*s && cy < fy+2*s
-	onMenu := g.menuHit(cx, cy) >= 0 || g.statsHit(cx, cy) || g.guideHit(cx, cy) || g.formHit(cx, cy)
+	onMenu := g.menuHit(cx, cy) >= 0 || g.statsHit(cx, cy) || g.guideHit(cx, cy) || g.formHit(cx, cy) || g.toastHit(cx, cy)
+	rb := rightButtonDown()
+	rClick := rb && !g.prevRB
+	g.prevRB = rb
 	g.life.over = over
 	switch {
 	case g.formHit(cx, cy):
@@ -766,14 +782,30 @@ func (g *Game) handleMouse() {
 		}
 	case g.guideHit(cx, cy) && lb && !g.prevLB:
 		g.guideOn = false
+		if g.welcome {
+			g.welcome = false
+			g.openWelcome()
+		}
 	case g.statsHit(cx, cy) && lb && !g.prevLB:
 		g.statsUntil = 0
+	case g.toastHit(cx, cy) && lb && !g.prevLB:
+		u := g.undo
+		g.undo = nil
+		u.undo()
+		g.say(p, "Fatto, come prima.", 90)
 	case g.menu != nil && lb && !g.prevLB:
 		m, i := g.menu, g.menuHit(cx, cy)
 		g.menu = nil
-		if i >= 0 {
+		if i >= 0 && m.items[i].off {
+			g.menu = m // voce in grigio: il menu resta aperto
+		} else if i >= 0 {
 			m.items[i].do() // può aprire un sotto-menu
 		}
+	case g.menu != nil && rClick && g.menuHit(cx, cy) < 0:
+		g.menu = nil
+	case over && rClick && p.St != dragged: // clic destro: il menu, come in ogni programma di Windows
+		g.touch()
+		g.openMenu(cx, cy)
 	case !over && lb && !g.prevLB && g.incHit(cx, cy) >= 0:
 		g.putOut(g.incHit(cx, cy))
 	case !over && lb && !g.prevLB && g.ballHit(cx, cy):
@@ -831,91 +863,135 @@ func (g *Game) handleMouse() {
 			p.Dir = -p.Dir
 		}
 	}
-	g.setPass(!over && !onMenu && p.St != dragged && !g.press && !g.ballHit(cx, cy) && !g.stickyHit(cx, cy) && g.incHit(cx, cy) < 0)
+	g.setPass(!over && !onMenu && p.St != dragged && !g.press && !g.ballHit(cx, cy) && !g.stickyHit(cx, cy) && g.incHit(cx, cy) < 0 && !g.toastHit(cx, cy))
 }
 
-// openMenu: menu delle azioni, aperto col doppio clic sul personaggio.
+// openMenu: menu delle azioni, aperto col doppio clic o col clic destro sul personaggio.
+// Le voci sono raccolte in gruppi: ogni gruppo apre un sotto-menu con "‹ Indietro" in cima.
 func (g *Game) openMenu(x, y float64) {
-	p, w := g.pet, &g.world
-	busy := func(ok bool) {
-		if !ok {
-			g.say(p, "Un attimo, sono impegnato!", 120)
-		}
-	}
-	act := func(a, frames int) func() { return func() { busy(p.StartAct(a, frames)) } }
 	g.menu = &menu{x: x + 10, y: y, items: []menuItem{
-		{"Vola sulla finestra attiva", func() {
+		it("Azioni  ›", func() { g.subMenu(x, y, g.actionItems()) }),
+		it("Oggetti  ›", func() { g.subMenu(x, y, g.objectItems()) }),
+		it("Tempo e promemoria  ›", func() { g.subMenu(x, y, g.timeItems()) }),
+		it("Guardaroba  ›", func() { g.wardrobeMenu(x, y) }),
+	}}
+	if u := g.upd; u != nil {
+		g.menu.items = append(g.menu.items, it("Installa aggiornamento "+u[0], g.installUpdate))
+	}
+	g.menu.items = append(g.menu.items,
+		it("Statistiche e obiettivi", func() { g.statsUntil = g.tick + 60*30 }),
+		it("Impostazioni", g.openSettings),
+		it("Guida alle funzionalità", func() { g.guideOn = true }),
+		it("Esci", func() { g.quit = true }))
+}
+
+// subMenu apre un gruppo del menu; la prima voce torna al menu principale.
+func (g *Game) subMenu(x, y float64, items []menuItem) {
+	g.menu = &menu{x: x + 10, y: y, items: append([]menuItem{it("‹ Indietro", func() { g.openMenu(x, y) })}, items...)}
+}
+
+func (g *Game) busy(ok bool) {
+	if !ok {
+		g.say(g.pet, "Un attimo, sono impegnato!", 120)
+	}
+}
+
+func (g *Game) actionItems() []menuItem {
+	p, w := g.pet, &g.world
+	act := func(a, frames int) func() { return func() { g.busy(p.StartAct(a, frames)) } }
+	items := []menuItem{
+		it("Vola sulla finestra attiva", func() {
 			if !p.Free() || !p.RocketTo(w, g.appFg) {
 				g.say(p, "Da qui non la raggiungo.", 120)
 			}
-		}},
-		{"Hackera la finestra attiva", func() { busy(p.StartHack(g.appFg, w)) }},
-		{"Fai un deploy", act(actLaptop, 720)},
-		{"Controlla i server", act(actServer, 500)},
-		{"Porta un container", func() {
-			busy(p.Free())
+		}),
+		it("Hackera la finestra attiva", func() { g.busy(p.StartHack(g.appFg, w)) }),
+		it("Fai un deploy", act(actLaptop, 720)),
+		it("Controlla i server", act(actServer, 500)),
+		it("Porta un container", func() {
+			g.busy(p.Free())
 			if p.Free() {
 				p.walk()
 				p.Carry = true
 			}
-		}},
-		{"Pausa caffè", act(actCoffee, 400)},
-		{"Fai un pisolino", act(actSleep, 900)},
-		{"Raccontami una battuta", func() { g.say(p, jokes[p.rng.Intn(len(jokes))], 200) }},
-		{"Piazza qui una scrivania", func() { g.place(propDesk) }},
-		{"Piazza qui un'amaca", func() { g.place(propHammock) }},
-		{"Togli scrivania e amaca", func() { g.world.Props = g.world.Props[:0]; g.saveProps() }},
-		{map[bool]string{false: "Avvia il pomodoro", true: "Ferma il pomodoro"}[g.pomoOn], func() {
-			if g.pomoOn {
-				g.pomoStop()
-			} else {
-				g.pomoStart()
-			}
-		}},
-	}}
-	if g.timerEnd.IsZero() {
-		for _, m := range []int{5, 10, 15} {
-			g.menu.items = append(g.menu.items, menuItem{fmt.Sprintf("Timer %d minuti", m), func() {
-				g.timerEnd = time.Now().Add(time.Duration(m) * time.Minute)
-				g.say(p, fmt.Sprintf("Ok, tra %d minuti ti chiamo.", m), 120)
-			}})
-		}
-	} else {
-		g.menu.items = append(g.menu.items, menuItem{"Annulla il timer", func() { g.timerEnd = time.Time{} }})
+		}),
+		it("Pausa caffè", act(actCoffee, 400)),
+		it("Fai un pisolino", act(actSleep, 900)),
+		it("Raccontami una battuta", func() { g.say(p, jokes[p.rng.Intn(len(jokes))], 200) }),
 	}
-	g.menu.items = append(g.menu.items,
-		menuItem{"Nuovo promemoria", g.openMemo})
-	if n := len(g.set.Memos); n > 0 {
-		g.menu.items = append(g.menu.items, menuItem{fmt.Sprintf("Cancella i promemoria (%d)", n), func() {
-			g.set.Memos = nil
-			g.set.save()
-			g.say(p, "Promemoria cancellati.", 100)
-		}})
+	if g.inc == nil {
+		items = append(items, it("Simula un incidente", func() { g.busy(g.startIncident()) }))
+	}
+	return items
+}
+
+func (g *Game) objectItems() []menuItem {
+	items := []menuItem{
+		it("Piazza qui una scrivania", func() { g.place(propDesk) }),
+		it("Piazza qui un'amaca", func() { g.place(propHammock) }),
+	}
+	if len(g.world.Props) > 0 {
+		items = append(items, it("Togli scrivania e amaca", func() {
+			old := slices.Clone(g.world.Props)
+			g.world.Props = g.world.Props[:0]
+			g.saveProps()
+			g.offerUndo("Scrivania e amaca tolte.", func() { g.world.Props = old; g.saveProps() })
+		}))
 	}
 	if g.ball == nil {
-		g.menu.items = append(g.menu.items, menuItem{"Lancia la pallina", g.throwBall})
+		items = append(items, it("Lancia la pallina", g.throwBall))
 	} else {
-		g.menu.items = append(g.menu.items, menuItem{"Togli la pallina", func() { g.ball = nil }})
+		items = append(items, it("Togli la pallina", func() { g.ball = nil }))
 	}
 	if g.sticky == nil {
-		g.menu.items = append(g.menu.items, menuItem{"Post-it sulla finestra (dagli appunti)", g.attachSticky})
+		items = append(items, it("Post-it sulla finestra (dagli appunti)", g.attachSticky))
 	}
-	g.menu.items = append(g.menu.items, menuItem{"Guardaroba", func() { g.wardrobeMenu(x, y) }})
-	if g.inc == nil {
-		g.menu.items = append(g.menu.items, menuItem{"Simula un incidente", func() { busy(g.startIncident()) }})
+	return items
+}
+
+func (g *Game) timeItems() []menuItem {
+	p := g.pet
+	items := []menuItem{it(map[bool]string{false: "Avvia il pomodoro", true: "Ferma il pomodoro"}[g.pomoOn], func() {
+		if g.pomoOn {
+			g.pomoStop()
+		} else {
+			g.pomoStart()
+		}
+	})}
+	if g.timerEnd.IsZero() {
+		for _, m := range []int{5, 10, 15} {
+			items = append(items, it(fmt.Sprintf("Timer %d minuti", m), func() {
+				g.timerEnd = time.Now().Add(time.Duration(m) * time.Minute)
+				g.say(p, fmt.Sprintf("Ok, tra %d minuti ti chiamo.", m), 120)
+			}))
+		}
+	} else {
+		items = append(items, it("Annulla il timer", func() { g.timerEnd = time.Time{} }))
 	}
-	if u := g.upd; u != nil {
-		g.menu.items = append(g.menu.items, menuItem{"Installa aggiornamento " + u[0], func() {
-			g.upd = nil
-			g.say(p, "Scarico e controllo l'aggiornamento...", 200)
-			applyUpdate(g.cmds, u[0], u[1], u[2])
-		}})
+	items = append(items, it("Nuovo promemoria...", g.openMemo))
+	for _, m := range g.set.Memos { // uno per riga: il clic cancella solo quello
+		items = append(items, it("× "+memoLabel(m, time.Now()), func() { g.deleteMemo(m) }))
 	}
-	g.menu.items = append(g.menu.items,
-		menuItem{"Statistiche e obiettivi", func() { g.statsUntil = g.tick + 60*30 }},
-		menuItem{"Impostazioni", g.openSettings},
-		menuItem{"Guida alle funzionalità", func() { g.guideOn = true }},
-		menuItem{"Esci", func() { g.quit = true }})
+	if n := len(g.set.Memos); n > 1 {
+		items = append(items, it(fmt.Sprintf("Cancella tutti i promemoria (%d)", n), func() {
+			old := g.set.Memos
+			g.set.Memos = nil
+			g.set.save()
+			g.offerUndo("Promemoria cancellati.", func() { g.set.Memos = old; g.set.save() })
+		}))
+	}
+	return items
+}
+
+func (g *Game) installUpdate() {
+	u := g.upd
+	if u == nil {
+		return
+	}
+	g.upd = nil
+	traySet("update", "")
+	g.say(g.pet, "Scarico e controllo l'aggiornamento...", 200)
+	applyUpdate(g.cmds, u[0], u[1], u[2])
 }
 
 func (g *Game) Layout(ow, oh int) (int, int) {

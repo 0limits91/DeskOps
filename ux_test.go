@@ -1,0 +1,91 @@
+package main
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestCompleannoAllItaliana(t *testing.T) {
+	for in, want := range map[string]string{"21/03": "03-21", "1-3": "03-01", "21.03": "03-21", "21 marzo": "03-21",
+		"5 dic": "12-05", "29/02": "02-29", "": ""} {
+		if got, ok := parseBirthday(in); !ok || got != want {
+			t.Fatalf("%q: %q %v, volevo %q", in, got, ok, want)
+		}
+	}
+	for _, bad := range []string{"31/02", "21/13", "21 ma", "marzo", "0/3"} {
+		if _, ok := parseBirthday(bad); ok {
+			t.Fatalf("%q doveva essere rifiutato", bad)
+		}
+	}
+	if birthdayText("03-21") != "21/03" {
+		t.Fatal("il compleanno salvato va mostrato come giorno/mese")
+	}
+}
+
+func TestCittaTolta(t *testing.T) {
+	lat, lon := 45.0, 9.0
+	s := defaultSettings()
+	s.City, s.Lat, s.Lon = "Milano", &lat, &lon
+	f := newForm(s)
+	if r, _ := f.result(); r.Lat == nil { // città invariata: restano le coordinate
+		t.Fatal("coordinate perse senza motivo")
+	}
+	f.city = ""
+	if r, _ := f.result(); r.Lat != nil || r.City != "" {
+		t.Fatal("togliendo la città il meteo deve spegnersi")
+	}
+}
+
+func TestMenuRaggruppato(t *testing.T) {
+	g := &Game{world: World{W: 1920, Floor: 1040, S: zoom}, h: 1080, pet: NewPet(900, 1), st: &stats{}, cool: map[string]int{}}
+	g.openMenu(100, 100)
+	if n := len(g.menu.items); n > 10 {
+		t.Fatalf("il menu principale ha %d voci: troppe", n)
+	}
+	g.menu.items[0].do() // Azioni
+	if g.menu.items[0].label != "‹ Indietro" || len(g.menu.items) < 8 {
+		t.Fatalf("sotto-menu azioni: %+v", g.menu.items)
+	}
+	g.menu.items[0].do()
+	if !strings.HasPrefix(g.menu.items[0].label, "Azioni") {
+		t.Fatal("Indietro deve tornare al menu principale")
+	}
+}
+
+func TestPromemoriaUnoAllaVolta(t *testing.T) {
+	now := time.Now()
+	a, b := memo{now.Add(time.Hour), "Chiamare Marco"}, memo{now.Add(2 * time.Hour), "Deploy"}
+	g := &Game{world: World{W: 1920, Floor: 1040, S: zoom}, h: 1080, pet: NewPet(900, 1), cool: map[string]int{}}
+	g.set.Memos = []memo{a, b}
+	g.deleteMemo(a)
+	if len(g.set.Memos) != 1 || g.set.Memos[0] != b || g.undo == nil {
+		t.Fatalf("doveva togliere solo il primo e offrire Annulla: %+v", g.set.Memos)
+	}
+	g.undo.undo()
+	if len(g.set.Memos) != 2 || g.set.Memos[0] != a {
+		t.Fatal("Annulla deve rimetterlo al suo posto")
+	}
+	if l := memoLabel(memo{now, strings.Repeat("x", 50)}, now); len([]rune(l)) > 40 {
+		t.Fatalf("etichetta troppo lunga: %q", l)
+	}
+}
+
+func TestGuardarobaBloccato(t *testing.T) {
+	g := &Game{world: World{W: 1920, Floor: 1040, S: zoom}, h: 1080, pet: NewPet(900, 1), st: &stats{Done: []string{"Caffeinomane"}}}
+	g.wardrobeMenu(0, 0)
+	var off, on int
+	for _, it := range g.menu.items[1:] {
+		if it.off {
+			off++
+			if !strings.Contains(it.label, "sblocca:") {
+				t.Fatalf("manca come sbloccarlo: %q", it.label)
+			}
+		} else {
+			on++
+		}
+	}
+	if on != 1 || off != len(wardrobe)-1 {
+		t.Fatalf("sbloccati %d, bloccati %d", on, off)
+	}
+}

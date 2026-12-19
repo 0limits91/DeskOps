@@ -157,6 +157,8 @@ func (g *Game) drawBubbles(dst *ebiten.Image) {
 type menuItem struct {
 	label string
 	do    func()
+	check int  // 0 niente, 1 casella vuota, 2 casella spuntata
+	off   bool // in grigio: si vede ma non si sceglie
 }
 
 type menu struct {
@@ -164,12 +166,18 @@ type menu struct {
 	items []menuItem
 }
 
+// it: voce semplice del menu.
+func it(label string, do func()) menuItem { return menuItem{label: label, do: do} }
+
 // menuGeom: posizione, larghezza e altezza di una voce del menu, dentro lo schermo.
 func (g *Game) menuGeom() (x, y, w, ih float64) {
 	dpi := g.world.S / zoom
 	m := g.menu
 	for _, it := range m.items {
 		lw, _ := text.Measure(it.label, g.face(13), 0)
+		if it.check > 0 {
+			lw += 22 * dpi
+		}
 		w = math.Max(w, lw)
 	}
 	w += 28 * dpi
@@ -205,9 +213,79 @@ func (g *Game) drawMenu(dst *ebiten.Image) {
 	hover := g.menuHit(g.cx, g.cy)
 	for i, it := range g.menu.items {
 		iy := y + 4*dpi + float64(i)*ih
-		if i == hover {
+		c := color.Color(white)
+		if it.off {
+			c = uiGray
+		} else if i == hover {
 			fillPath(dst, roundRect(x+4*dpi, iy, w-8*dpi, ih, 5*dpi), orange)
 		}
-		g.uiText(dst, it.label, x+14*dpi, iy+5*dpi, 13, white)
+		tx := x + 14*dpi
+		if it.check > 0 {
+			bx, by, bs := tx, iy+6*dpi, 14*dpi
+			cb := roundRect(bx, by, bs, bs, 3*dpi)
+			if it.check == 2 {
+				fillPath(dst, cb, color.RGBA{0x3F, 0x8F, 0x52, 0xff})
+				var tick vector.Path
+				tick.MoveTo(float32(bx+3*dpi), float32(by+7*dpi))
+				tick.LineTo(float32(bx+6*dpi), float32(by+10.5*dpi))
+				tick.LineTo(float32(bx+11*dpi), float32(by+3.5*dpi))
+				strokePath(dst, &tick, 2*dpi, white)
+			} else {
+				strokePath(dst, cb, 1.5*dpi, c)
+			}
+			tx += 22 * dpi
+		}
+		g.uiText(dst, it.label, tx, iy+5*dpi, 13, c)
 	}
+}
+
+// toast: avviso con "Annulla" dopo un'azione che cancella qualcosa.
+type toast struct {
+	text  string
+	undo  func()
+	x, y  float64
+	until int
+}
+
+const undoLabel = "   Annulla"
+
+// offerUndo mostra per 8 secondi un avviso cliccabile che rimette le cose com'erano.
+func (g *Game) offerUndo(text string, undo func()) {
+	fx, fy := g.pet.Feet()
+	g.undo = &toast{text: text, undo: undo, x: fx, y: fy, until: g.tick + 60*8}
+}
+
+func (g *Game) toastBox() (x, y, w, h float64, ok bool) {
+	t := g.undo
+	if t == nil || t.until <= g.tick {
+		return 0, 0, 0, 0, false
+	}
+	dpi := g.world.S / zoom
+	tw, _ := text.Measure(t.text+undoLabel, g.face(13), 0)
+	w, h = tw+24*dpi, 30*dpi
+	x = clamp(t.x-w/2, 4, g.world.W-w-4)
+	y = t.y + 10*dpi
+	if y+h > g.h-4 { // sotto non c'è posto: sopra la testa
+		y = t.y - 100*g.world.S - h
+	}
+	return x, y, w, h, true
+}
+
+func (g *Game) toastHit(cx, cy float64) bool {
+	x, y, w, h, ok := g.toastBox()
+	return ok && cx >= x && cx <= x+w && cy >= y && cy <= y+h
+}
+
+func (g *Game) drawToast(dst *ebiten.Image) {
+	x, y, w, h, ok := g.toastBox()
+	if !ok {
+		return
+	}
+	dpi := g.world.S / zoom
+	box := roundRect(x, y, w, h, 8*dpi)
+	strokePath(dst, box, 2*dpi, outline)
+	fillPath(dst, box, color.RGBA{0x2A, 0x2D, 0x33, 0xF5})
+	g.uiText(dst, g.undo.text, x+12*dpi, y+7*dpi, 13, white)
+	tw, _ := text.Measure(g.undo.text, g.face(13), 0)
+	g.uiText(dst, undoLabel, x+12*dpi+tw, y+7*dpi, 13, orange)
 }

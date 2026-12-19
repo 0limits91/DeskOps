@@ -73,8 +73,13 @@ func startHotkey(cmds chan<- string, hwnd uintptr) {
 		const modAlt, modCtrl, modNoRepeat = 0x1, 0x2, 0x4000
 		okD, _, _ := procRegisterHotKey.Call(0, 1, modAlt|modCtrl|modNoRepeat, 'D')
 		okJ, _, _ := procRegisterHotKey.Call(0, 2, modAlt|modCtrl|modNoRepeat, 'J')
+		for k, ok := range map[string]uintptr{"Ctrl+Alt+D (mostra/nascondi)": okD, "Ctrl+Alt+J (strumenti sugli appunti)": okJ} {
+			if ok == 0 {
+				cmds <- "warn:" + k + " è già usata da un altro programma: qui non funziona."
+			}
+		}
 		if okD == 0 && okJ == 0 {
-			return // già usate da un altro programma
+			return
 		}
 		var msg struct {
 			hwnd           uintptr

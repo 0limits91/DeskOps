@@ -547,11 +547,7 @@ func (g *Game) capturePhoto(screen *ebiten.Image) {
 	screen.SubImage(rect).(*ebiten.Image).ReadPixels(img.Pix)
 	name := g.photoName
 	go func() {
-		exe, err := os.Executable()
-		if err != nil {
-			return
-		}
-		dir := filepath.Join(filepath.Dir(exe), "ricordi")
+		dir := filepath.Join(dataDir(), "ricordi")
 		if os.MkdirAll(dir, 0o755) != nil {
 			return
 		}

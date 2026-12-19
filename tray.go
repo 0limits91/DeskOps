@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"image"
 	"image/png"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -20,6 +19,8 @@ type settings struct {
 	// posizione per il meteo: se mancano non si scarica nulla
 	Lat *float64 `json:"lat,omitempty"`
 	Lon *float64 `json:"lon,omitempty"`
+	// città scritta nelle impostazioni: le coordinate qui sopra si cercano da lei
+	City string `json:"city,omitempty"`
 	// compleanno "MM-GG", facoltativo
 	Birthday string  `json:"birthday,omitempty"`
 	Cat      bool    `json:"cat"`
@@ -44,10 +45,7 @@ type settings struct {
 	Memos []memo `json:"memos,omitempty"`
 }
 
-func settingsPath() string {
-	exe, _ := os.Executable()
-	return filepath.Join(filepath.Dir(exe), "deskops.json")
-}
+func settingsPath() string { return filepath.Join(dataDir(), "deskops.json") }
 
 func defaultSettings() settings {
 	return settings{Hack: true, Cat: true, Look: lookSet{Beard: true, Glasses: true}, Arrive: 7, Leave: 19,
@@ -71,11 +69,19 @@ func syncTray(name string, on bool) {
 	if on {
 		v = "1"
 	}
+	traySet(name, v)
+}
+
+// traySet manda al menu un valore qualsiasi ("pomotip=testo", "update=v1.2" o "update=" per nasconderlo).
+func traySet(name, v string) {
 	select {
 	case traySync <- name + "=" + v:
 	default:
 	}
 }
+
+// syncPomo aggiorna la descrizione del pomodoro nel menu coi tempi scelti.
+func syncPomo(s settings) { traySet("pomotip", pomoTip(s)) }
 
 // ico impacchetta un'immagine come file .ico con dentro un PNG (formato accettato da Windows Vista in poi).
 func ico(img image.Image) []byte {
@@ -102,13 +108,13 @@ func startTray(icon []byte, st settings, cmds chan<- string) {
 			checks := map[string]*systray.MenuItem{
 				"show":  systray.AddMenuItemCheckbox("Visibile", "Mostra o nascondi il DevOps (Ctrl+Alt+D)", true),
 				"pause": systray.AddMenuItemCheckbox("In pausa", "Ferma le animazioni", false),
-				"hack":  systray.AddMenuItemCheckbox("Hackera le finestre nuove", "", st.Hack),
-				"sound": systray.AddMenuItemCheckbox("Suoni", "", st.Sound),
-				"cat":   systray.AddMenuItemCheckbox("Gatto", "Il gatto dell'ufficio", st.Cat),
-				"push":  systray.AddMenuItemCheckbox("Può spingere le finestre piccole", "Le sposta davvero", st.Push),
 			}
-			mAuto := systray.AddMenuItemCheckbox("Avvia con Windows", "", autostartEnabled())
-			systray.AddSeparator()
+			mBeh := systray.AddMenuItem("Comportamento", "Cosa può fare sul tuo desktop")
+			checks["hack"] = mBeh.AddSubMenuItemCheckbox("Hackera le finestre nuove", "Quando apri una finestra, finge di hackerarla", st.Hack)
+			checks["sound"] = mBeh.AddSubMenuItemCheckbox("Suoni", "Tastiera, jetpack, passi e voce", st.Sound)
+			checks["cat"] = mBeh.AddSubMenuItemCheckbox("Gatto", "Il gatto dell'ufficio", st.Cat)
+			checks["push"] = mBeh.AddSubMenuItemCheckbox("Può spingere le finestre piccole", "Le sposta davvero", st.Push)
+			mAuto := mBeh.AddSubMenuItemCheckbox("Avvia con Windows", "", autostartEnabled())
 			mJig := systray.AddMenuItem("Tieni sveglio il PC", "MouseJiggler")
 			jigKeys := []string{"off", "always", "60", "120", "240", "18h"}
 			jigLabels := []string{"Spento", "Sempre", "Per 1 ora", "Per 2 ore", "Per 4 ore", "Fino alle 18"}
@@ -118,10 +124,12 @@ func startTray(icon []byte, st settings, cmds chan<- string) {
 			}
 			checks["presence"] = mJig.AddSubMenuItemCheckbox("Modalità presenza (muove il cursore)",
 				"Per non risultare assente in Teams o Slack: verifica che la tua azienda lo permetta", st.JigglePresence)
-			checks["pomo"] = systray.AddMenuItemCheckbox("Pomodoro", "25 minuti di lavoro e 5 di pausa", false)
+			checks["pomo"] = systray.AddMenuItemCheckbox("Pomodoro", pomoTip(st), false)
 			systray.AddSeparator()
 			mCall := systray.AddMenuItem("Richiama il DevOps", "Lo fa tornare se è andato via")
 			mMemo := systray.AddMenuItem("Nuovo promemoria...", "Un post-it che ti mostra all'ora che scegli")
+			mUpd := systray.AddMenuItem("Installa aggiornamento", "Scarica la versione nuova e ne controlla l'impronta")
+			mUpd.Hide() // compare quando esce una versione nuova
 			mSet := systray.AddMenuItem("Impostazioni...", "")
 			mStats := systray.AddMenuItem("Statistiche e obiettivi", "")
 			mGuide := systray.AddMenuItem("Guida alle funzionalità", "")
@@ -163,6 +171,7 @@ func startTray(icon []byte, st settings, cmds chan<- string) {
 			fwd(mAuto, "auto")
 			fwd(mCall, "call")
 			fwd(mMemo, "memo")
+			fwd(mUpd, "install")
 			fwd(mSet, "settings")
 			fwd(mStats, "stats")
 			fwd(mGuide, "guide")
@@ -192,13 +201,23 @@ func startTray(icon []byte, st settings, cmds chan<- string) {
 					}
 				case m := <-traySync:
 					name, v, _ := strings.Cut(m, "=")
-					if name == "jig" {
+					switch {
+					case name == "jig":
 						setJig(v)
-					} else if it := checks[name]; it != nil {
-						if v == "1" {
-							it.Check()
-						} else {
-							it.Uncheck()
+					case name == "pomotip":
+						checks["pomo"].SetTooltip(v)
+					case name == "update" && v == "":
+						mUpd.Hide()
+					case name == "update":
+						mUpd.SetTitle("Installa aggiornamento " + v)
+						mUpd.Show()
+					default:
+						if it := checks[name]; it != nil {
+							if v == "1" {
+								it.Check()
+							} else {
+								it.Uncheck()
+							}
 						}
 					}
 				}

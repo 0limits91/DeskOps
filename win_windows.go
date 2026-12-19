@@ -115,4 +115,5 @@ func cursorPos() (float64, float64) {
 	return float64(pt.X), float64(pt.Y)
 }
 
-func leftButtonDown() bool { return keyDown(0x01) }
+func leftButtonDown() bool  { return keyDown(0x01) }
+func rightButtonDown() bool { return keyDown(0x02) }

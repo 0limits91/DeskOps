@@ -28,20 +28,18 @@ func TestScadenzaJiggler(t *testing.T) {
 
 func TestImpostazioniValidate(t *testing.T) {
 	f := newForm(defaultSettings())
-	f.bd, f.lat, f.lon, f.svc, f.repo = "03-21", "45,46", "9.19", "api.example.com, https://x.dev/health;y.it", "me/app/"
+	f.bd, f.city, f.svc, f.repo = "21/03", " Milano ", "api.example.com, https://x.dev/health;y.it", "me/app/"
 	s, err := f.result()
-	if err != "" || s.Birthday != "03-21" || *s.Lat != 45.46 || *s.Lon != 9.19 || len(s.Services) != 3 || s.UpdateRepo != "me/app" {
+	if err != "" || s.Birthday != "03-21" || s.City != "Milano" || len(s.Services) != 3 || s.UpdateRepo != "me/app" {
 		t.Fatalf("valide: %q %+v", err, s)
 	}
 	for _, bad := range []func(f *form){
-		func(f *form) { f.bd = "21/03" },
-		func(f *form) { f.lat = "95" },
-		func(f *form) { f.lon = "" }, // solo latitudine
+		func(f *form) { f.bd = "31/02" },
+		func(f *form) { f.bd = "21" },
 		func(f *form) { f.repo = "solo-nome" },
 		func(f *form) { f.s.Arrive, f.s.Leave = 20, 19 },
 	} {
 		f := newForm(defaultSettings())
-		f.lat, f.lon = "45", "9"
 		bad(f)
 		if _, err := f.result(); err == "" {
 			t.Fatalf("doveva essere rifiutata: %+v", f)
@@ -169,7 +167,7 @@ func TestFormPromemoriaHaSpazioPerIlMessaggio(t *testing.T) {
 	g.form = newMemoForm()
 	_, _, w, h, colW, rowH := g.formGeom()
 	rows := float64(len(g.form.cols[0]))
-	if want := 64 + rows*rowH + 70 + 34; h != want { // dpi = 1: 34 px in più per il messaggio sopra i pulsanti
+	if want := 64 + rows*rowH + 84 + 34; h != want { // dpi = 1: 34 px in più per il messaggio sopra i pulsanti
 		t.Fatalf("altezza del form stretto: %v, attesa %v", h, want)
 	}
 	if w != colW+48 {

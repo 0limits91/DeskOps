@@ -201,16 +201,17 @@ func (g *Game) dress(lk look, ps *pose) look {
 func (g *Game) wardrobeMenu(x, y float64) {
 	st, p := g.st, g.pet
 	var items []menuItem
-	for _, it := range wardrobe {
-		if !st.has(it.needs) {
+	for _, w := range wardrobe {
+		name := w.name
+		if !st.has(w.needs) { // ancora bloccato: si vede in grigio con l'obiettivo che lo sblocca
+			items = append(items, menuItem{label: name + " (sblocca: " + achievementDesc(w.needs) + ")", off: true, check: 1})
 			continue
 		}
-		name := it.name
-		mark := "[  ] "
+		c := 1
 		if st.wearing(name) {
-			mark = "[x] "
+			c = 2
 		}
-		items = append(items, menuItem{mark + name, func() {
+		items = append(items, menuItem{label: name, check: c, do: func() {
 			if i := slices.Index(st.Outfit, name); i >= 0 {
 				st.Outfit = slices.Delete(st.Outfit, i, i+1)
 			} else {
@@ -218,13 +219,20 @@ func (g *Game) wardrobeMenu(x, y float64) {
 				g.say(p, pick(p, "Come sto?", "Elegantissimo.", "Nuovo look, nuovo deploy!"), 120)
 			}
 			st.save()
+			g.wardrobeMenu(x, y) // resta aperto per provare altri capi
 		}})
 	}
-	if len(items) == 0 {
-		g.say(p, "Il guardaroba è vuoto: i vestiti si sbloccano con gli obiettivi.", 180)
-		return
+	g.subMenu(x, y, items)
+}
+
+// achievementDesc: cosa serve per un obiettivo ("10 deploy riusciti").
+func achievementDesc(name string) string {
+	for _, a := range achievements {
+		if a.name == name {
+			return a.desc
+		}
 	}
-	g.menu = &menu{x: x, y: y, items: items}
+	return name
 }
 
 // startIncident: fiamme su finestre e pavimento, hai 20 secondi per cliccarle tutte.

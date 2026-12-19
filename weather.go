@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 )
@@ -123,4 +124,45 @@ func wearFor(now time.Time, temp float64, code int, ok bool, birthday string) we
 		w.hat = hatWitch
 	}
 	return w
+}
+
+// off ferma il meteo (città tolta dalle impostazioni).
+func (w *weather) off() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.stop != nil {
+		close(w.stop)
+		w.stop = nil
+	}
+	w.ok = false
+}
+
+// findCity cerca le coordinate di una città con la ricerca di open-meteo, lo stesso servizio del meteo.
+// Manda "geo:ok\nnome\nlat\nlon" oppure "geo:fail\ncittà cercata\ncittà di prima".
+func findCity(city, old string, cmds chan<- string) {
+	go func() {
+		msg := "geo:fail\n" + city + "\n" + old
+		u := "https://geocoding-api.open-meteo.com/v1/search?count=1&language=it&format=json&name=" + url.QueryEscape(city)
+		cl := &http.Client{Timeout: 15 * time.Second}
+		if resp, err := cl.Get(u); err == nil {
+			var r struct {
+				Results []struct {
+					Name    string  `json:"name"`
+					Country string  `json:"country"`
+					Lat     float64 `json:"latitude"`
+					Lon     float64 `json:"longitude"`
+				} `json:"results"`
+			}
+			if resp.StatusCode == 200 && json.NewDecoder(resp.Body).Decode(&r) == nil && len(r.Results) > 0 {
+				c := r.Results[0]
+				name := c.Name
+				if c.Country != "" {
+					name += " (" + c.Country + ")"
+				}
+				msg = fmt.Sprintf("geo:ok\n%s\n%g\n%g", name, c.Lat, c.Lon)
+			}
+			resp.Body.Close()
+		}
+		cmds <- msg
+	}()
 }

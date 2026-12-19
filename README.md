@@ -62,8 +62,8 @@ dei bisogni e una memoria. E fa anche cose utili.
 ### Da release
 
 1. Scarica `deskops.exe` dall'[ultima release](https://github.com/0limits91/DeskOps/releases/latest).
-2. Avvialo. Il personaggio arriva dal bordo dello schermo con il suo caffè. L'icona nella barra di sistema
-   ha tutte le opzioni.
+2. Avvialo. Il personaggio arriva dal bordo dello schermo con il suo caffè. Al primo avvio ti mostra la guida
+   e ti chiede come ti chiami e in che città sei (facoltativo). L'icona nella barra di sistema ha tutte le opzioni.
 
 ### Dal codice
 
@@ -199,8 +199,8 @@ comprese.
 | **Tieni sveglio il PC** | Sempre, per 1, 2 o 4 ore, o fino alle 18. Si ferma col PC bloccato. |
 | **Modalità presenza** | Dopo qualche minuto fermo dà una spintarella al cursore. ⚠️ Verifica che la tua azienda lo permetta. |
 | **Pomodoro** | 25 + 5 minuti (configurabili), con consigli in pausa: acqua, schiena, sguardo lontano. |
-| **Timer** | 5, 10 o 15 minuti dal doppio clic. |
-| **Promemoria** | Un post-it giallo all'ora scelta (`15:30`) o tra qualche minuto (`+10`). Restano salvati. |
+| **Timer** | 5, 10 o 15 minuti dal menu → Tempo e promemoria. |
+| **Promemoria** | Un post-it giallo all'ora scelta (`15:30`) o tra qualche minuto (`+10`). Restano salvati; nel menu li vedi tutti e li cancelli uno per uno. |
 | **Appunti per sviluppatori** | `Ctrl+Alt+J`: formatta o compatta JSON, decodifica Base64 e JWT (con la scadenza), converte i timestamp Unix. |
 | **Servizi** | Controlla ogni minuto gli URL che scegli. Se uno non risponde il rack diventa rosso. |
 | **Disco e RAM** | Disco quasi pieno: porta via gli scatoloni. RAM satura: suda. |
@@ -211,24 +211,30 @@ comprese.
 
 | Azione | Come |
 |---|---|
-| Menu delle azioni | Doppio clic sul personaggio |
+| Menu (Azioni, Oggetti, Tempo e promemoria, Guardaroba) | Clic destro o doppio clic sul personaggio |
 | Saluto e battuta | Clic sul personaggio |
-| Pallina da calciare | Doppio clic → Lancia la pallina, poi clicca la pallina |
-| Vestiti | Doppio clic → Guardaroba |
-| Mini-gioco incidente | Doppio clic → Simula un incidente, poi clicca le fiamme |
-| Post-it su una finestra | Copia un testo, doppio clic → Post-it sulla finestra (clic sul post-it per staccarlo) |
-| Mostra o nascondi | `Ctrl+Alt+D` |
+| Pallina da calciare | Menu → Oggetti → Lancia la pallina, poi clicca la pallina |
+| Vestiti | Menu → Guardaroba (quelli bloccati dicono come sbloccarli) |
+| Mini-gioco incidente | Menu → Azioni → Simula un incidente, poi clicca le fiamme |
+| Post-it su una finestra | Copia un testo, menu → Oggetti → Post-it sulla finestra (clic sul post-it per staccarlo) |
+| Ripensamenti | Dopo aver tolto scrivania, amaca o promemoria compare **Annulla** per 8 secondi |
+| Mostra o nascondi | `Ctrl+Alt+D` (se un altro programma la usa già, te lo dice) |
 | Strumenti sugli appunti | `Ctrl+Alt+J` |
-| Opzioni, impostazioni, statistiche, guida | Icona nella barra di sistema |
-| Esci | Barra di sistema → Esci, oppure doppio clic → Esci |
+| Opzioni, impostazioni, statistiche, guida | Icona nella barra di sistema (le opzioni sono in **Comportamento**) |
+| Esci | Barra di sistema → Esci, oppure menu → Esci |
+
+Nelle **impostazioni** passa col mouse su una riga per sapere a cosa serve. Felpa, capelli e barba cambiano
+subito addosso a lui; la rotella del mouse cambia numeri e colori. **Invio** salva, **Esc** chiude (se hai
+modifiche non salvate, al primo Esc te lo ricorda).
 
 La guida completa è dentro l'app: barra di sistema → **Guida alle funzionalità**.
 
 ## 🔒 Privacy
 
 - **Niente telemetria.** Impostazioni (`deskops.json`) e statistiche (`deskops-stats.json`) restano accanto
-  all'eseguibile.
-- **Meteo:** solo se imposti latitudine e longitudine; le chiede a [Open-Meteo](https://open-meteo.com/).
+  all'eseguibile, o in `%APPDATA%\DeskOps` se in quella cartella non si può scrivere (per esempio in Programmi).
+- **Meteo:** solo se scrivi una città nelle impostazioni. Il nome della città va a
+  [Open-Meteo](https://open-meteo.com/) per trovarne le coordinate, poi si chiede il meteo di quelle coordinate.
 - **Servizi:** controlla solo gli indirizzi che scrivi tu.
 - **Aggiornamenti:** solo se imposti un repository GitHub. DeskOps **propone** la nuova versione, la installi
   tu dal menu, e solo se l'impronta SHA-256 allegata alla release corrisponde.

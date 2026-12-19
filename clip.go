@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -200,4 +201,32 @@ func (g *Game) memoTick(now time.Time) {
 	}
 	g.note(p, fmt.Sprintf("Promemoria delle %s\n%s", m.At.Format("15:04"), m.Text), 60*30)
 	g.ding()
+}
+
+// memoLabel: "15:30 Chiamare Marco" (o "dom 09:00 ..."), accorciato per stare nel menu.
+func memoLabel(m memo, now time.Time) string {
+	when := m.At.Format("15:04")
+	if m.At.YearDay() != now.YearDay() || m.At.Year() != now.Year() {
+		when = "domani " + when
+	}
+	t := []rune(m.Text)
+	if len(t) > 32 {
+		t = append(t[:31], '…')
+	}
+	return when + "  " + string(t)
+}
+
+// deleteMemo toglie un promemoria e offre di rimetterlo.
+func (g *Game) deleteMemo(m memo) {
+	i := slices.Index(g.set.Memos, m)
+	if i < 0 {
+		return
+	}
+	g.set.Memos = slices.Delete(g.set.Memos, i, i+1)
+	g.set.save()
+	g.offerUndo("Promemoria cancellato.", func() {
+		g.set.Memos = append(g.set.Memos, m)
+		sort.Slice(g.set.Memos, func(i, j int) bool { return g.set.Memos[i].At.Before(g.set.Memos[j].At) })
+		g.set.save()
+	})
 }
