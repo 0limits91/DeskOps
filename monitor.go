@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"sort"
 
 	"golang.org/x/sys/windows"
@@ -38,7 +37,7 @@ func keepMonitor(wins []Rect, floors []Rect, m int) []Rect {
 func monitorNames(n, chosen int) []string {
 	out := []string{"Tutti"}
 	for i := 1; i <= max(n, chosen); i++ {
-		out = append(out, fmt.Sprintf("%d° da sinistra", i))
+		out = append(out, Tf("%d° da sinistra", i))
 	}
 	return out
 }

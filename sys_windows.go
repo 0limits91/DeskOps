@@ -368,3 +368,9 @@ func capInUse(path string, top bool) bool {
 	}
 	return false
 }
+
+// systemItalian: Windows è in italiano (lingua dell'interfaccia dell'utente).
+func systemItalian() bool {
+	id, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetUserDefaultUILanguage").Call()
+	return id&0x3ff == 0x10 // LANG_ITALIAN
+}

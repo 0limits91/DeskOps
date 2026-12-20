@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"image/color"
 	"math"
 	"net/url"
@@ -49,6 +48,7 @@ type form struct {
 	ci, git, key     string
 	ght, glu, glt    string // token GitHub, server e token GitLab
 	cal              string
+	lang             int  // indice in langNames
 	welcome          bool // primo avvio: solo le domande essenziali
 	memoText, memoAt string
 	cols             [3][]formRow
@@ -102,15 +102,19 @@ func birthdayText(s string) string {
 }
 
 const (
-	helpLook  = "Clic sulle frecce o rotella del mouse: lo vedi subito addosso a lui."
-	helpCity  = "Per il meteo (ombrello, impermeabile, neve). Il nome viene inviato a open-meteo.com per trovarla; vuoto: niente meteo."
-	helpOnOff = "Clic per accendere o spegnere."
+	helpLook      = "Clic sulle frecce o rotella del mouse: lo vedi subito addosso a lui."
+	helpCity      = "Per il meteo (ombrello, impermeabile, neve). Il nome viene inviato a open-meteo.com per trovarla; vuoto: niente meteo."
+	helpOnOff     = "Clic per accendere o spegnere."
+	helpOnOffLook = "Clic per accendere o spegnere. Lo vedi subito addosso a lui."
 )
 
 func newForm(s settings) *form {
 	f := &form{title: "Impostazioni", s: s, city: s.City, svc: strings.Join(s.Services, ", "),
 		bd: birthdayText(s.Birthday), name: s.Name, repo: s.UpdateRepo, you: s.UserName, ci: s.CIRepo, git: s.GitDir, key: s.AIKey,
 		ght: s.GHToken, glu: s.GLURL, glt: s.GLToken, cal: s.Calendar}
+	if s.isEnglish() {
+		f.lang = 1
+	}
 	l := &f.s.Look
 	f.cols[0] = []formRow{
 		{label: "Personaggio", kind: rowHead},
@@ -118,9 +122,9 @@ func newForm(s settings) *form {
 		{label: "Felpa", kind: rowChoice, ch: &l.Hoodie, opts: names(hoodieColors), help: helpLook},
 		{label: "Maglietta", kind: rowChoice, ch: &l.Tee, opts: names(teeColors), help: helpLook},
 		{label: "Capelli", kind: rowChoice, ch: &l.Hair, opts: names(hairColors), help: helpLook},
-		{label: "Capelli lunghi", kind: rowBool, b: &l.LongHair, help: helpOnOff + " Lo vedi subito addosso a lui."},
-		{label: "Barba", kind: rowBool, b: &l.Beard, help: helpOnOff + " Lo vedi subito addosso a lui."},
-		{label: "Occhiali", kind: rowBool, b: &l.Glasses, help: helpOnOff + " Lo vedi subito addosso a lui."},
+		{label: "Capelli lunghi", kind: rowBool, b: &l.LongHair, help: helpOnOffLook},
+		{label: "Barba", kind: rowBool, b: &l.Beard, help: helpOnOffLook},
+		{label: "Occhiali", kind: rowBool, b: &l.Glasses, help: helpOnOffLook},
 		{label: "Giornata", kind: rowHead},
 		{label: "Arriva alle", kind: rowNum, num: &f.s.Arrive, lo: 5, hi: 12, step: 1, unit: ":00",
 			help: "A che ora arriva in ufficio la mattina, col caffè."},
@@ -129,6 +133,8 @@ func newForm(s settings) *form {
 		{label: "Il tuo nome", kind: rowText, txt: &f.you, help: "Come ti chiama lui quando ti vuole bene. Facoltativo."},
 		{label: "Compleanno", kind: rowText, txt: &f.bd, help: "Per esempio 21/03 o 21 marzo: quel giorno ti fa la festa. Facoltativo."},
 		{label: "Città (meteo)", kind: rowText, txt: &f.city, help: helpCity},
+		{label: "Lingua (Language)", kind: rowChoice, ch: &f.lang, opts: langNames,
+			help: "Italiano o English. Il menu della barra di sistema cambia al prossimo avvio."},
 		{label: "Monitor", kind: rowChoice, ch: &f.s.Monitor, opts: monitorNames(len(workAreas()), s.Monitor),
 			help: "Su quale schermo vive: tutti, oppure solo uno (contati da sinistra). Le finestre degli altri schermi le ignora."},
 	}
@@ -243,12 +249,15 @@ func (f *form) result() (settings, string) {
 	for i, r := range repos {
 		repos[i] = strings.Trim(r, "/")
 		if k, _ := parseRepo(r, hostOf(s.GLURL)); k == "" {
-			return s, "Repository «" + r + "»: scrivi proprietario/nome (GitHub) o gitlab:gruppo/progetto."
+			return s, Tf("Repository «%s»: scrivi proprietario/nome (GitHub) o gitlab:gruppo/progetto.", r)
 		}
 	}
 	s.CIRepo = strings.Join(repos, ", ")
 	s.GitDir = strings.Trim(strings.TrimSpace(f.git), "\"")
 	s.Calendar = strings.Trim(strings.TrimSpace(f.cal), "\"")
+	if (f.lang == 1) != f.s.isEnglish() || f.s.Lang != "" { // si salva solo se l'hai cambiata (o scelta prima)
+		s.Lang = []string{"it", "en"}[f.lang]
+	}
 	s.AIKey = strings.TrimSpace(f.key)
 	if s.UpdateRepo != "" && strings.Count(s.UpdateRepo, "/") != 1 {
 		return s, "Aggiornamenti: scrivi proprietario/nome del repository GitHub."
@@ -311,7 +320,7 @@ func (g *Game) formSave() {
 	g.applySettings(s)
 	g.closeSettings()
 	if f.welcome {
-		g.say(g.pet, "Grazie"+g.you()+"! Doppio clic o clic destro su di me per il menu.", 300)
+		g.say(g.pet, Tf("Grazie%s! Doppio clic o clic destro su di me per il menu.", g.you()), 300)
 	} else {
 		g.say(g.pet, "Impostazioni salvate!", 120)
 	}
@@ -336,6 +345,7 @@ func (g *Game) applySettings(s settings) {
 	old := g.set
 	g.set = s
 	s.save()
+	english.Store(s.isEnglish())
 	g.syncFlags()
 	if s.Sound && g.snd == nil {
 		g.snd = newSounds()
@@ -373,21 +383,21 @@ func (g *Game) cityFound(f []string) {
 			g.set.Lat, g.set.Lon = &lat, &lon
 			g.set.save()
 			g.wx.start(lat, lon)
-			g.say(g.pet, "Meteo di "+f[1]+" attivo!", 200)
+			g.say(g.pet, Tf("Meteo di %s attivo!", f[1]), 200)
 			return
 		}
 	}
 	if len(f) == 3 && g.set.City == f[1] { // non trovata: torna la città di prima
 		g.set.City = f[2]
 		g.set.save()
-		g.say(g.pet, "Non trovo la città «"+f[1]+"»: controlla il nome nelle impostazioni (o manca la rete).", 300)
+		g.say(g.pet, Tf("Non trovo la città «%s»: controlla il nome nelle impostazioni (o manca la rete).", f[1]), 300)
 	}
 }
 
 // warnTick dice gli avvisi in sospeso, uno alla volta, quando non sta già parlando.
 func (g *Game) warnTick() {
 	if v, _ := saveFailed.Swap("").(string); v != "" {
-		g.warns = append(g.warns, "Non riesco a salvare in "+v+": impostazioni e statistiche andranno perse all'uscita.")
+		g.warns = append(g.warns, Tf("Non riesco a salvare in %s: impostazioni e statistiche andranno perse all'uscita.", v))
 	}
 	if len(g.warns) == 0 || g.tick < 60*10 || g.tick%60 != 0 || !g.ready("avviso", 60*6) {
 		return
@@ -627,6 +637,7 @@ func (g *Game) fieldView(v []rune, cur int, wmax float64) (string, float64) {
 
 // wrap spezza s in righe larghe al massimo w (font da 11).
 func (g *Game) wrap(s string, w float64) []string {
+	s = T(s)
 	var out []string
 	line := ""
 	for _, word := range strings.Fields(s) {
@@ -774,11 +785,11 @@ func (g *Game) drawForm(dst *ebiten.Image) {
 var uiGray = color.RGBA{0x9A, 0xA0, 0xA6, 0xff}
 
 func textWidth(g *Game, s string) float64 {
-	w, _ := text.Measure(s, g.face(12), 0)
+	w, _ := text.Measure(T(s), g.face(12), 0)
 	return w
 }
 
 // pomoTip: descrizione del pomodoro col tempo scelto nelle impostazioni.
 func pomoTip(s settings) string {
-	return fmt.Sprintf("%d minuti di lavoro e %d di pausa", s.PomoWork, s.PomoBreak)
+	return Tf("%d minuti di lavoro e %d di pausa", s.PomoWork, s.PomoBreak)
 }

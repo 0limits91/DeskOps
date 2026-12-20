@@ -49,6 +49,8 @@ type settings struct {
 	GLURL   string `json:"gitlabURL,omitempty"`
 	GLToken string `json:"gitlabToken,omitempty"`
 	Reviews bool   `json:"reviews"`
+	// lingua: "it", "en" o vuota (quella di Windows)
+	Lang string `json:"lang,omitempty"`
 	// monitor su cui resta: 0 tutti, 1 il primo da sinistra...
 	Monitor int `json:"monitor"`
 	// calendario: file .ics o suo indirizzo (vuoto: niente)
@@ -95,6 +97,14 @@ func (g *Game) syncFlags() {
 	g.world.Push, g.world.Calm = g.set.Push, !g.set.Roam
 	readWin.Store(g.set.ReadWin)
 	micWatch.Store(g.set.Mic)
+}
+
+// isEnglish: la lingua scelta, o quella di Windows se non l'hai mai scelta.
+func (s settings) isEnglish() bool {
+	if s.Lang == "" {
+		return !systemItalian()
+	}
+	return s.Lang == "en"
 }
 
 func settingsPath() string { return filepath.Join(dataDir(), "deskops.json") }
@@ -157,41 +167,41 @@ func startTray(icon []byte, st settings, cmds chan<- string) {
 		runtime.LockOSThread() // il menu di Windows vuole sempre lo stesso thread
 		systray.Run(func() {
 			systray.SetIcon(icon)
-			systray.SetTooltip(appName + " (Ctrl+Alt+D per mostrarlo o nasconderlo)")
+			systray.SetTooltip(appName + T(" (Ctrl+Alt+D per mostrarlo o nasconderlo)"))
 			checks := map[string]*systray.MenuItem{
-				"show":  systray.AddMenuItemCheckbox("Visibile", "Mostra o nascondi il DevOps (Ctrl+Alt+D)", true),
-				"pause": systray.AddMenuItemCheckbox("In pausa", "Ferma le animazioni", false),
+				"show":  systray.AddMenuItemCheckbox(T("Visibile"), T("Mostra o nascondi il DevOps (Ctrl+Alt+D)"), true),
+				"pause": systray.AddMenuItemCheckbox(T("In pausa"), T("Ferma le animazioni"), false),
 			}
-			mBeh := systray.AddMenuItem("Comportamento", "Cosa può fare sul tuo desktop")
-			checks["hack"] = mBeh.AddSubMenuItemCheckbox("Hackera le finestre nuove", "Quando apri una finestra, finge di hackerarla", st.Hack)
-			checks["sound"] = mBeh.AddSubMenuItemCheckbox("Suoni", "Tastiera, jetpack, passi e voce", st.Sound)
-			checks["cat"] = mBeh.AddSubMenuItemCheckbox("Gatto", "Il gatto dell'ufficio", st.Cat)
-			checks["push"] = mBeh.AddSubMenuItemCheckbox("Può spingere le finestre piccole", "Le sposta davvero", st.Push)
-			mAuto := mBeh.AddSubMenuItemCheckbox("Avvia con Windows", "", autostartEnabled())
-			mPriv := systray.AddMenuItem("Privacy e disturbo", "Cosa può leggere e quanto può interromperti")
+			mBeh := systray.AddMenuItem(T("Comportamento"), T("Cosa può fare sul tuo desktop"))
+			checks["hack"] = mBeh.AddSubMenuItemCheckbox(T("Hackera le finestre nuove"), T("Quando apri una finestra, finge di hackerarla"), st.Hack)
+			checks["sound"] = mBeh.AddSubMenuItemCheckbox(T("Suoni"), T("Tastiera, jetpack, passi e voce"), st.Sound)
+			checks["cat"] = mBeh.AddSubMenuItemCheckbox(T("Gatto"), T("Il gatto dell'ufficio"), st.Cat)
+			checks["push"] = mBeh.AddSubMenuItemCheckbox(T("Può spingere le finestre piccole"), T("Le sposta davvero"), st.Push)
+			mAuto := mBeh.AddSubMenuItemCheckbox(T("Avvia con Windows"), T(""), autostartEnabled())
+			mPriv := systray.AddMenuItem(T("Privacy e disturbo"), T("Cosa può leggere e quanto può interromperti"))
 			fl := st.flags()
 			for _, f := range flagInfo {
-				checks[f.key] = mPriv.AddSubMenuItemCheckbox(f.label, f.help, *fl[f.key])
+				checks[f.key] = mPriv.AddSubMenuItemCheckbox(T(f.label), T(f.help), *fl[f.key])
 			}
-			mJig := systray.AddMenuItem("Tieni sveglio il PC", "MouseJiggler")
+			mJig := systray.AddMenuItem(T("Tieni sveglio il PC"), T("MouseJiggler"))
 			jigKeys := []string{"off", "always", "60", "120", "240", "18h"}
 			jigLabels := []string{"Spento", "Sempre", "Per 1 ora", "Per 2 ore", "Per 4 ore", "Fino alle 18"}
 			jig := map[string]*systray.MenuItem{}
 			for i, k := range jigKeys {
-				jig[k] = mJig.AddSubMenuItemCheckbox(jigLabels[i], "", k == "off")
+				jig[k] = mJig.AddSubMenuItemCheckbox(T(jigLabels[i]), "", k == "off")
 			}
-			checks["presence"] = mJig.AddSubMenuItemCheckbox("Modalità presenza (muove il cursore)",
-				"Per non risultare assente in Teams o Slack: verifica che la tua azienda lo permetta", st.JigglePresence)
-			checks["pomo"] = systray.AddMenuItemCheckbox("Pomodoro", pomoTip(st), false)
+			checks["presence"] = mJig.AddSubMenuItemCheckbox(T("Modalità presenza (muove il cursore)"),
+				T("Per non risultare assente in Teams o Slack: verifica che la tua azienda lo permetta"), st.JigglePresence)
+			checks["pomo"] = systray.AddMenuItemCheckbox(T("Pomodoro"), pomoTip(st), false)
 			systray.AddSeparator()
-			mCall := systray.AddMenuItem("Richiama il DevOps", "Lo fa tornare se è andato via")
-			mMemo := systray.AddMenuItem("Nuovo promemoria...", "Un post-it che ti mostra all'ora che scegli")
-			mUpd := systray.AddMenuItem("Installa aggiornamento", "Scarica la versione nuova e ne controlla l'impronta")
+			mCall := systray.AddMenuItem(T("Richiama il DevOps"), T("Lo fa tornare se è andato via"))
+			mMemo := systray.AddMenuItem(T("Nuovo promemoria..."), T("Un post-it che ti mostra all'ora che scegli"))
+			mUpd := systray.AddMenuItem(T("Installa aggiornamento"), T("Scarica la versione nuova e ne controlla l'impronta"))
 			mUpd.Hide() // compare quando esce una versione nuova
-			mSet := systray.AddMenuItem("Impostazioni...", "")
-			mStats := systray.AddMenuItem("Statistiche e obiettivi", "")
-			mGuide := systray.AddMenuItem("Guida alle funzionalità", "")
-			mQuit := systray.AddMenuItem("Esci", "")
+			mSet := systray.AddMenuItem(T("Impostazioni..."), T(""))
+			mStats := systray.AddMenuItem(T("Statistiche e obiettivi"), T(""))
+			mGuide := systray.AddMenuItem(T("Guida alle funzionalità"), T(""))
+			mQuit := systray.AddMenuItem(T("Esci"), T(""))
 			setJig := func(key string) {
 				for k, m := range jig {
 					if k == key {
@@ -267,7 +277,7 @@ func startTray(icon []byte, st settings, cmds chan<- string) {
 					case name == "update" && v == "":
 						mUpd.Hide()
 					case name == "update":
-						mUpd.SetTitle("Installa aggiornamento " + v)
+						mUpd.SetTitle(T("Installa aggiornamento") + " " + v)
 						mUpd.Show()
 					default:
 						if it := checks[name]; it != nil {

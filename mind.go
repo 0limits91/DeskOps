@@ -2,7 +2,6 @@ package main
 
 import (
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -159,9 +158,9 @@ func (g *Game) mindTick() {
 	st.learnSeq(prev, exe)
 	if b, ok := st.predict(exe); ok && !g.meeting && p.Free() && g.ready("predict:"+exe, 60*60*30) {
 		if appCategory(b, "") == "call" {
-			g.say(p, "Dopo "+friendly(exe)+" di solito c'è una call. Mi preparo le cuffie.", 180)
+			g.say(p, Tf("Dopo %s di solito c'è una call. Mi preparo le cuffie.", friendly(exe)), 180)
 		} else {
-			g.say(p, "Scommetto che adesso apri "+friendly(b)+".", 160)
+			g.say(p, Tf("Scommetto che adesso apri %s.", friendly(b)), 160)
 		}
 	}
 	g.editorLines(exe, fg)
@@ -173,7 +172,7 @@ func (g *Game) editorLines(exe string, fg uintptr) {
 	now := time.Now()
 	if h, ok := st.meetingSoon(now); ok && !st.doneToday("prima-riunione") && p.Free() && !g.meeting {
 		st.DoneToday = append(st.DoneToday, "prima-riunione")
-		g.say(p, "Tra poco c'è la riunione delle "+strconv.Itoa(h)+", giusto? Prendo un caffè prima.", 200)
+		g.say(p, Tf("Tra poco c'è la riunione delle %d, giusto? Prendo un caffè prima.", h), 200)
 		p.StartAct(actCoffee, 60*20)
 		return
 	}
@@ -185,9 +184,9 @@ func (g *Game) editorLines(exe string, fg uintptr) {
 	case project != g.project && !st.doneToday("progetto:"+project):
 		st.DoneToday = append(st.DoneToday, "progetto:"+project)
 		if g.project == "" {
-			g.say(p, "Oggi si lavora su "+project+"? Ti seguo.", 160)
+			g.say(p, Tf("Oggi si lavora su %s? Ti seguo.", project), 160)
 		} else {
-			g.say(p, "Cambio progetto: da "+g.project+" a "+project+".", 160)
+			g.say(p, Tf("Cambio progetto: da %s a %s.", g.project, project), 160)
 		}
 	default:
 		if k, line := fileLine(file); line != "" && !st.doneToday(k) {

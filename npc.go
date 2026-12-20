@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"image/color"
 	"math"
 	"slices"
@@ -228,7 +227,7 @@ func (g *Game) npcTick() {
 	for _, it := range cornerItems {
 		if st.Days >= it.day && !st.has("angolo:"+it.name) && p.Free() && g.tick > 60*30 { // dopo il saluto
 			st.Done = append(st.Done, "angolo:"+it.name)
-			g.say(p, "Ho portato "+it.name+" per il nostro angolo!", 200)
+			g.say(p, Tf("Ho portato %s per il nostro angolo!", T(it.name)), 200)
 			g.confetti(g.cornerPos(it.kind), p.Y-40*s)
 			break
 		}
@@ -245,7 +244,7 @@ func (g *Game) npcTick() {
 			c := st.Apps[name]
 			part := map[bool]string{true: "stamattina", false: "oggi"}[now.Hour() < 13]
 			if (c == 3 || c == 10) && p.Free() && g.ready("apps", 60*60*20) {
-				g.say(p, fmt.Sprintf("È la %s volta che torni su %s %s.", ordinals[c], name, part), 180)
+				g.say(p, Tf("È la %s volta che torni su %s %s.", T(ordinals[c]), T(name), T(part)), 180)
 			}
 		}
 		if exe != "" {
@@ -291,7 +290,7 @@ func (g *Game) npcTick() {
 	}
 	if st.Affection >= 0.6 && p.Free() && g.tick%(60*60*25) == 0 {
 		if name := strings.TrimSpace(g.you()); name != "" {
-			g.say(p, "Mi piace lavorare con te, "+name+".", 160)
+			g.say(p, Tf("Mi piace lavorare con te, %s.", name), 160)
 		} else {
 			g.say(p, "Mi piace lavorare con te.", 160)
 		}
@@ -379,19 +378,19 @@ func (st *stats) noteLate(now time.Time) {
 // morningLine: la frase del mattino ("" se non c'è niente da dire).
 func (st *stats) morningLine(now time.Time, you string) string {
 	if st.LateDay == now.AddDate(0, 0, -1).Format("2006-01-02") && st.LateHour >= 21 {
-		until := fmt.Sprintf("alle %d", st.LateHour)
+		until := Tf("alle %d", st.LateHour)
 		switch st.LateHour {
 		case 24:
-			until = "a mezzanotte"
+			until = T("a mezzanotte")
 		case 25:
-			until = "all'una"
+			until = T("all'una")
 		case 26, 27:
-			until = fmt.Sprintf("alle %d di notte", st.LateHour-24)
+			until = Tf("alle %d di notte", st.LateHour-24)
 		}
-		return "Ieri hai lavorato fino " + until + ", oggi riposati un po'."
+		return Tf("Ieri hai lavorato fino %s, oggi riposati un po'.", until)
 	}
 	if now.Weekday() == time.Monday {
-		return "Buongiorno" + you + "! Com'è andato il weekend?"
+		return Tf("Buongiorno%s! Com'è andato il weekend?", you)
 	}
 	return ""
 }
@@ -399,7 +398,7 @@ func (st *stats) morningLine(now time.Time, you string) string {
 // memoryLine: saluto all'avvio per chi gli vuole bene ("" se non c'è niente da dire).
 func (st *stats) memoryLine(now time.Time, you string) string {
 	if you != "" {
-		return "Ciao" + you + "! Pronto per un'altra giornata?"
+		return Tf("Ciao%s! Pronto per un'altra giornata?", you)
 	}
 	return ""
 }

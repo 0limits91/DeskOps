@@ -31,6 +31,9 @@ func (t traits) text() string {
 	case t.Quiet:
 		w = append(w, "silenzioso")
 	}
+	for i := range w {
+		w[i] = T(w[i])
+	}
 	return strings.Join(w, ", ")
 }
 
@@ -165,7 +168,7 @@ func (g *Game) talkOdds() int {
 // touch: lo hai cercato (clic, trascinamento, menu, richiamo).
 func (g *Game) touch() {
 	if g.absentDays >= 3 {
-		g.say(g.pet, fmt.Sprintf("Ah, ora ti ricordi di me? %d giorni senza un saluto... va bene, ti perdono.", g.absentDays), 220)
+		g.say(g.pet, Tf("Ah, ora ti ricordi di me? %d giorni senza un saluto... va bene, ti perdono.", g.absentDays), 220)
 		g.absentDays = 0
 		g.feel(-0.1)
 	}
@@ -264,17 +267,17 @@ func (g *Game) vivoTick() {
 	// abitudini imparate
 	if h, ok := st.usualBreak(); ok && now.Hour() == h && now.Minute() < 10 && away < 60 && !st.doneToday("abitudine-pausa") {
 		st.DoneToday = append(st.DoneToday, "abitudine-pausa")
-		g.say(p, fmt.Sprintf("Di solito verso le %d fai pausa. Un caffè insieme?", h), 200)
+		g.say(p, Tf("Di solito verso le %d fai pausa. Un caffè insieme?", h), 200)
 	}
 	if day, ok := st.lateHabit(now); ok && now.Hour() == 18 && away < 60 && !st.doneToday("abitudine-tardi") {
 		st.DoneToday = append(st.DoneToday, "abitudine-tardi")
-		g.say(p, "Di solito "+day+" lavori fino a tardi: oggi prova a staccare prima.", 200)
+		g.say(p, Tf("Di solito %s lavori fino a tardi: oggi prova a staccare prima.", T(day)), 200)
 	}
 
 	// regali per i giorni insieme
 	if key, text := st.gift(); key != "" && g.tick > 60*60 {
 		st.Done = append(st.Done, key)
-		g.note(p, "Un biglietto per te:\n"+text, 1200)
+		g.note(p, T("Un biglietto per te:")+"\n"+T(text), 1200)
 		g.confetti(p.X, p.Y-60*s)
 	}
 
@@ -302,7 +305,7 @@ func (g *Game) vivoTick() {
 			g.sticky = nil
 		} else if !sk.read {
 			sk.read = true
-			g.say(p, "Il post-it dice: «"+sk.text+"»", 260)
+			g.say(p, Tf("Il post-it dice: «%s»", sk.text), 260)
 		}
 	}
 }

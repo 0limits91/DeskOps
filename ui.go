@@ -44,6 +44,7 @@ type bubble struct {
 
 // say mostra un fumetto sopra al personaggio per frames frame.
 func (g *Game) say(p *Pet, s string, frames int) {
+	s = T(s)
 	if g.meeting { // in riunione: niente fumetti né voce
 		return
 	}
@@ -79,7 +80,7 @@ func (g *Game) uiText(dst *ebiten.Image, s string, x, y, size float64, c color.C
 	op.GeoM.Translate(x, y)
 	op.ColorScale.ScaleWithColor(c)
 	op.LineSpacing = size * 1.3 * g.world.S / zoom
-	text.Draw(dst, s, g.face(size), op)
+	text.Draw(dst, T(s), g.face(size), op)
 }
 
 // roundRect: percorso di un rettangolo con gli angoli arrotondati.
@@ -188,7 +189,7 @@ func (g *Game) menuGeom() (x, y, w, ih float64) {
 	dpi := g.world.S / zoom
 	m := g.menu
 	for _, it := range m.items {
-		lw, _ := text.Measure(it.label, g.face(13), 0)
+		lw, _ := text.Measure(T(it.label), g.face(13), 0)
 		if it.check > 0 {
 			lw += 22 * dpi
 		}
@@ -275,7 +276,7 @@ func (g *Game) toastBox() (x, y, w, h float64, ok bool) {
 		return 0, 0, 0, 0, false
 	}
 	dpi := g.world.S / zoom
-	tw, _ := text.Measure(t.text+undoLabel, g.face(13), 0)
+	tw, _ := text.Measure(T(t.text)+T(undoLabel), g.face(13), 0)
 	w, h = tw+24*dpi, 30*dpi
 	x = clamp(t.x-w/2, 4, g.world.W-w-4)
 	y = t.y + 10*dpi
@@ -300,6 +301,6 @@ func (g *Game) drawToast(dst *ebiten.Image) {
 	strokePath(dst, box, 2*dpi, outline)
 	fillPath(dst, box, color.RGBA{0x2A, 0x2D, 0x33, 0xF5})
 	g.uiText(dst, g.undo.text, x+12*dpi, y+7*dpi, 13, white)
-	tw, _ := text.Measure(g.undo.text, g.face(13), 0)
+	tw, _ := text.Measure(T(g.undo.text), g.face(13), 0)
 	g.uiText(dst, undoLabel, x+12*dpi+tw, y+7*dpi, 13, orange)
 }

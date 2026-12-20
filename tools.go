@@ -59,7 +59,7 @@ func (g *Game) jigStart(key string) {
 	keepAwake()
 	msg := "Tengo sveglio il PC."
 	if !g.jigUntil.IsZero() {
-		msg = "Tengo sveglio il PC fino alle " + g.jigUntil.Format("15:04") + "."
+		msg = Tf("Tengo sveglio il PC fino alle %s.", g.jigUntil.Format("15:04"))
 	}
 	g.say(g.pet, msg, 150)
 }
@@ -82,7 +82,7 @@ func (g *Game) pomoStart() {
 	g.pomoOn, g.pomoRest, g.pomoN = true, false, 1
 	g.pomoEnd = time.Now().Add(time.Duration(g.set.PomoWork) * time.Minute)
 	syncTray("pomo", true)
-	g.say(g.pet, fmt.Sprintf("Pomodoro 1: %d minuti di concentrazione. Sto zitto e ti avviso io.", g.set.PomoWork), 200)
+	g.say(g.pet, Tf("Pomodoro 1: %d minuti di concentrazione. Sto zitto e ti avviso io.", g.set.PomoWork), 200)
 }
 
 // focusing: lavoro del pomodoro in corso, niente chiacchiere né visite.
@@ -160,7 +160,7 @@ func (g *Game) toolsTick() {
 			t.pomoRest = false
 			t.pomoN++
 			t.pomoEnd = now.Add(time.Duration(g.set.PomoWork) * time.Minute)
-			g.note(p, fmt.Sprintf("Si riparte! Pomodoro %d: sto zitto per %d minuti.", t.pomoN, g.set.PomoWork), 200)
+			g.note(p, Tf("Si riparte! Pomodoro %d: sto zitto per %d minuti.", t.pomoN, g.set.PomoWork), 200)
 		}
 		g.ding()
 	}
@@ -193,12 +193,12 @@ func (g *Game) toolsTick() {
 	// disco quasi pieno: porta via gli scatoloni. RAM satura: suda
 	if g.tick%(60*60) == 0 {
 		if free := g.poll.disk.Load(); free >= 0 && free < 100 && p.Free() && g.ready("disk", 60*60*30) && p.Haul(loadCart, 600) {
-			g.say(p, fmt.Sprintf("Disco quasi pieno (%d%% libero): porto via un po' di scatoloni.", free/10), 220)
+			g.say(p, Tf("Disco quasi pieno (%d%% libero): porto via un po' di scatoloni.", free/10), 220)
 		}
 		ram := g.poll.ram.Load()
 		t.sweat = ram >= 90
 		if t.sweat && g.ready("ram", 60*60*20) {
-			g.say(p, fmt.Sprintf("RAM al %d%%... sto sudando.", ram), 180)
+			g.say(p, Tf("RAM al %d%%... sto sudando.", ram), 180)
 		}
 	}
 
@@ -210,12 +210,12 @@ func (g *Game) toolsTick() {
 				p.EndAct(actSleep)
 				p.StartAct(actServer, 900)
 				g.feel(-0.1)
-				g.say(p, serviceName(u)+" non risponde!", 220)
+				g.say(p, Tf("%s non risponde!", serviceName(u)), 220)
 			}
 		}
 		for u := range t.svcDown {
 			if !down[u] {
-				g.say(p, serviceName(u)+" è tornato su.", 180)
+				g.say(p, Tf("%s è tornato su.", serviceName(u)), 180)
 			}
 		}
 		t.svcDown, t.rackRed = down, len(down) > 0
@@ -239,7 +239,7 @@ func (g *Game) drawTools(dst *ebiten.Image) {
 		if t.pomoRest {
 			name = "Pausa"
 		}
-		lines = append(lines, name+" "+left(t.pomoEnd))
+		lines = append(lines, T(name)+" "+left(t.pomoEnd))
 	}
 	if !t.timerEnd.IsZero() {
 		lines = append(lines, "Timer "+left(t.timerEnd))
@@ -248,7 +248,7 @@ func (g *Game) drawTools(dst *ebiten.Image) {
 		lines = append(lines, "Sveglio")
 	}
 	if ms := g.set.Memos; len(ms) > 0 && ms[0].At.Sub(now) < 12*time.Hour {
-		lines = append(lines, "Promemoria "+ms[0].At.Format("15:04"))
+		lines = append(lines, Tf("Promemoria %s", ms[0].At.Format("15:04")))
 	}
 	if len(lines) == 0 {
 		return
@@ -257,7 +257,7 @@ func (g *Game) drawTools(dst *ebiten.Image) {
 	fx, fy := p.Feet()
 	y := fy - 66*s
 	for _, l := range lines {
-		w, _ := text.Measure(l, g.face(10), 0)
+		w, _ := text.Measure(T(l), g.face(10), 0)
 		bw, bh := w+18*dpi, 16*dpi
 		x := fx + 14*s
 		if p.Face > 0 { // dal lato opposto a dove guarda, dove ci sono rack e portatile

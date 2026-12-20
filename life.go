@@ -172,14 +172,14 @@ func (g *Game) lifeTick() {
 	}
 	l.lastDist = p.Dist
 	for _, a := range l.st.unlock() {
-		g.say(p, "Obiettivo sbloccato: "+a.name+"!", 240)
+		g.say(p, Tf("Obiettivo sbloccato: %s!", T(a.name)), 240)
 		g.feel(0.2)
 		g.confetti(p.X, p.Y-60*s)
 		g.photo(a.name)
 		l.st.event("obiettivo:" + a.name)
 		for _, it := range wardrobe {
 			if it.needs == a.name {
-				g.note(p, "Nuovo vestito nel guardaroba: "+it.name+"!\n(clic destro su di me → Guardaroba)", 400)
+				g.note(p, Tf("Nuovo vestito nel guardaroba: %s!\n(clic destro su di me → Guardaroba)", T(it.name)), 400)
 			}
 		}
 	}
@@ -269,7 +269,7 @@ func (g *Game) weatherParticles() {
 func (g *Game) statsGeom() (x, y, w, h float64, txt string) {
 	dpi := g.world.S / zoom
 	txt = g.st.text()
-	tw, th := text.Measure(txt, g.face(12), 12*1.3*dpi)
+	tw, th := text.Measure(T(txt), g.face(12), 12*1.3*dpi)
 	w, h = tw+28*dpi, th+44*dpi
 	fx, fy := g.pet.Feet()
 	x = clamp(fx-w/2, 4, g.world.W-w-4)

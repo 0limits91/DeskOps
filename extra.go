@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"image/color"
 	"math"
 	"slices"
@@ -60,16 +59,16 @@ func (st *stats) rollLog(today string) {
 	}
 }
 
-func hm(sec int) string { return fmt.Sprintf("%d h %02d min", sec/3600, sec%3600/60) }
+func hm(sec int) string { return Tf("%d h %02d min", sec/3600, sec%3600/60) }
 
 // diary: il post-it di fine giornata.
 func (d dayLog) diary() string {
-	t := fmt.Sprintf("Diario di oggi\nLavoro: %s\nCaffè: %d   Visite: %d   Pause: %d", hm(d.Seconds), d.Coffees, d.Visits, d.Breaks)
+	t := Tf("Diario di oggi\nLavoro: %s\nCaffè: %d   Visite: %d   Pause: %d", hm(d.Seconds), d.Coffees, d.Visits, d.Breaks)
 	if d.Incidents > 0 {
-		t += fmt.Sprintf("\nIncidenti risolti: %d", d.Incidents)
+		t += Tf("\nIncidenti risolti: %d", d.Incidents)
 	}
 	if len(d.Events) > 0 {
-		t += "\nMomento top: " + eventName(d.Events[len(d.Events)-1])
+		t += Tf("\nMomento top: %s", eventName(d.Events[len(d.Events)-1]))
 	}
 	return t
 }
@@ -98,15 +97,15 @@ func (st *stats) weekSummary(now time.Time) string {
 	if days == 0 {
 		return ""
 	}
-	t := fmt.Sprintf("La tua settimana\nLavoro: %s in %d giorni\nPomodori: %d   Commit: %d   Riunioni: %d",
+	t := Tf("La tua settimana\nLavoro: %s in %d giorni\nPomodori: %d   Commit: %d   Riunioni: %d",
 		hm(tot.Seconds), days, tot.Pomos, tot.Commits, tot.Meetings)
 	if tot.Green+tot.Red > 0 {
-		t += fmt.Sprintf("\nBuild: %d verdi, %d rosse", tot.Green, tot.Red)
+		t += Tf("\nBuild: %d verdi, %d rosse", tot.Green, tot.Red)
 	}
 	if tm, err := time.Parse("2006-01-02", bestDay); err == nil && days > 1 {
-		t += fmt.Sprintf("\nGiorno più lungo: %s (%s)", weekdayShort[tm.Weekday()], hm(best))
+		t += Tf("\nGiorno più lungo: %s (%s)", weekdayShort[tm.Weekday()], hm(best))
 	}
-	return t + fmt.Sprintf("\nCaffè: %d. Buon fine settimana!", tot.Coffees)
+	return t + Tf("\nCaffè: %d. Buon fine settimana!", tot.Coffees)
 }
 
 // weekText: la settimana per il pannello delle statistiche.
@@ -118,9 +117,9 @@ func (st *stats) weekText() string {
 	for _, d := range st.Week {
 		day := d.Day
 		if tm, err := time.Parse("2006-01-02", d.Day); err == nil {
-			day = weekdayShort[tm.Weekday()] + " " + tm.Format("02/01")
+			day = T(weekdayShort[tm.Weekday()]) + " " + tm.Format("02/01")
 		}
-		t += fmt.Sprintf("\n%s  %s  caffè %d  visite %d", day, hm(d.Seconds), d.Coffees, d.Visits)
+		t += Tf("\n%s  %s  caffè %d  visite %d", day, hm(d.Seconds), d.Coffees, d.Visits)
 	}
 	return t
 }
@@ -131,12 +130,12 @@ func eventName(e string) string {
 	k, v, _ := strings.Cut(e, ":")
 	switch k {
 	case "visita":
-		return "la visita di " + v
+		return Tf("la visita di %s", v)
 	case "obiettivo":
-		return "l'obiettivo " + v
+		return Tf("l'obiettivo %s", T(v))
 	}
-	return map[string]string{"pallina": "la partita a pallina", "caffè": "il caffè rovesciato", "incidente": "l'incidente spento",
-		"gatto": "la pappa del gatto", "inciampo": "l'inciampo nel cavo", "riunione": "la riunione"}[k]
+	return T(map[string]string{"pallina": "la partita a pallina", "caffè": "il caffè rovesciato", "incidente": "l'incidente spento",
+		"gatto": "la pappa del gatto", "inciampo": "l'inciampo nel cavo", "riunione": "la riunione"}[k])
 }
 
 // dreamLine: cosa sogna, a partire da quello che è successo oggi.
@@ -144,9 +143,9 @@ func dreamLine(e string) string {
 	k, v, _ := strings.Cut(e, ":")
 	switch k {
 	case "visita":
-		return "Zzz... " + v + "... un'altra stima... no..."
+		return Tf("Zzz... %s... un'altra stima... no...", v)
 	case "obiettivo":
-		return "Zzz... e il premio " + v + " va a... me!"
+		return Tf("Zzz... e il premio %s va a... me!", T(v))
 	case "pallina":
 		return "Zzz... la pallina... GOL!"
 	case "caffè":
@@ -241,7 +240,7 @@ func (g *Game) wardrobeMenu(x, y float64) {
 	for _, w := range wardrobe {
 		name := w.name
 		if !st.has(w.needs) { // ancora bloccato: si vede in grigio con l'obiettivo che lo sblocca
-			items = append(items, menuItem{label: name + " (sblocca: " + achievementDesc(w.needs) + ")", off: true, check: 1})
+			items = append(items, menuItem{label: Tf("%s (sblocca: %s)", T(name), T(achievementDesc(w.needs))), off: true, check: 1})
 			continue
 		}
 		c := 1
@@ -345,7 +344,7 @@ func (g *Game) updateIncident() {
 		g.confetti(p.X, p.Y-60*g.world.S)
 		g.feel(0.2)
 		g.like(0.03)
-		g.say(p, fmt.Sprintf("Incidente risolto in %.1f secondi! Post-mortem: era il DNS.", secs), 220)
+		g.say(p, Tf("Incidente risolto in %.1f secondi! Post-mortem: era il DNS.", secs), 220)
 		g.inc = nil
 	case g.tick >= inc.until:
 		p.EndAct(actFire)
@@ -374,7 +373,7 @@ func (g *Game) drawIncident(screen *ebiten.Image) {
 	}
 	left := (inc.until - g.tick) / 60
 	fx, fy := g.pet.Feet()
-	g.uiText(screen, fmt.Sprintf("Incidente: %d s", left), fx-40*s/zoom, fy-150*s, 14, color.RGBA{0xE0, 0x30, 0x30, 0xff})
+	g.uiText(screen, Tf("Incidente: %d s", left), fx-40*s/zoom, fy-150*s, 14, color.RGBA{0xE0, 0x30, 0x30, 0xff})
 }
 
 // drawHoliday: l'addobbo del periodo, accanto all'angolo ufficio.

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"regexp"
 	"slices"
 	"sort"
@@ -31,7 +30,7 @@ func clipTransform(s string, loc *time.Location) (out, msg string, ok bool) {
 			t = time.UnixMilli(n)
 		}
 		out = t.In(loc).Format("02/01/2006 15:04:05")
-		return out, "Timestamp convertito: " + out, true
+		return out, Tf("Timestamp convertito: %s", out), true
 	}
 	if parts := strings.Split(s, "."); len(parts) == 3 {
 		h, err1 := b64(parts[0])
@@ -45,9 +44,9 @@ func clipTransform(s string, loc *time.Location) (out, msg string, ok bool) {
 			if json.Unmarshal(p, &c) == nil && c.Exp > 0 {
 				exp := time.Unix(int64(c.Exp), 0).In(loc)
 				if exp.Before(time.Now()) {
-					msg += ": scaduto il " + exp.Format("02/01 15:04")
+					msg = Tf("JWT decodificato: scaduto il %s", exp.Format("02/01 15:04"))
 				} else {
-					msg += ": scade il " + exp.Format("02/01 15:04")
+					msg = Tf("JWT decodificato: scade il %s", exp.Format("02/01 15:04"))
 				}
 			}
 			return out, msg + ".", true
@@ -171,13 +170,11 @@ func (g *Game) addMemo(m memo) {
 	g.set.Memos = append(g.set.Memos, m)
 	sort.Slice(g.set.Memos, func(i, j int) bool { return g.set.Memos[i].At.Before(g.set.Memos[j].At) })
 	g.set.save()
-	when := m.At.Format("15:04")
 	if m.At.YearDay() != time.Now().YearDay() {
-		when = "domani alle " + when
+		g.say(g.pet, Tf("Ok, te lo ricordo domani alle %s.", m.At.Format("15:04")), 150)
 	} else {
-		when = "alle " + when
+		g.say(g.pet, Tf("Ok, te lo ricordo alle %s.", m.At.Format("15:04")), 150)
 	}
-	g.say(g.pet, "Ok, te lo ricordo "+when+".", 150)
 }
 
 // memoTick: mostra i promemoria scaduti (anche quelli scaduti mentre l'app era chiusa).
@@ -199,7 +196,7 @@ func (g *Game) memoTick(now time.Time) {
 		p.EndAct(actSleep)
 		p.Wave = 70
 	}
-	g.note(p, fmt.Sprintf("Promemoria delle %s\n%s", m.At.Format("15:04"), m.Text), 60*30)
+	g.note(p, Tf("Promemoria delle %s\n%s", m.At.Format("15:04"), m.Text), 60*30)
 	g.ding()
 }
 
@@ -207,7 +204,7 @@ func (g *Game) memoTick(now time.Time) {
 func memoLabel(m memo, now time.Time) string {
 	when := m.At.Format("15:04")
 	if m.At.YearDay() != now.YearDay() || m.At.Year() != now.Year() {
-		when = "domani " + when
+		when = Tf("domani %s", when)
 	}
 	t := []rune(m.Text)
 	if len(t) > 32 {

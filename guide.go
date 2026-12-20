@@ -10,10 +10,12 @@ import (
 )
 
 // guideSections: tutte le funzionalità, mostrate nella schermata guida.
-var guideSections = []struct {
+type guideSection struct {
 	title string
 	items []string
-}{
+}
+
+var guideSections = []guideSection{
 	{"Come si muove", []string{
 		"Cammina sulle finestre e sulla barra delle applicazioni",
 		"Scala telescopica per le finestre poco più in alto",
@@ -205,7 +207,11 @@ func (g *Game) guideLayout() (x, y, w, h float64, cols [][]string) {
 	dpi := g.world.S / zoom
 	lh := 11 * 1.35 * dpi
 	var all [][]string
-	for _, sec := range guideSections {
+	secs := guideSections
+	if english.Load() {
+		secs = guideSectionsEN
+	}
+	for _, sec := range secs {
 		blk := append([]string{"#" + sec.title}, sec.items...)
 		all = append(all, blk)
 	}
@@ -259,7 +265,7 @@ func (g *Game) drawGuide(dst *ebiten.Image) {
 	box := roundRect(x, y, w, h, 14*dpi)
 	strokePath(dst, box, 2.5*dpi, outline)
 	fillPath(dst, box, color.RGBA{0x22, 0x25, 0x2B, 0xFF})
-	g.uiText(dst, appName+": tutto quello che sa fare", x+24*dpi, y+16*dpi, 17, orange)
+	g.uiText(dst, appName+T(": tutto quello che sa fare"), x+24*dpi, y+16*dpi, 17, orange)
 	g.uiText(dst, "clic per chiudere", x+w-130*dpi, y+22*dpi, 11, color.RGBA{0x9A, 0xA0, 0xA6, 0xff})
 	lh := 11 * 1.35 * dpi
 	colW := (w - 48*dpi - (guideCols-1)*24*dpi) / guideCols

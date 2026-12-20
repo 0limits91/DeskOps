@@ -77,7 +77,7 @@ func startHotkey(cmds chan<- string, hwnd uintptr) {
 		okJ, _, _ := procRegisterHotKey.Call(0, 2, modAlt|modCtrl|modNoRepeat, 'J')
 		for k, ok := range map[string]uintptr{"Ctrl+Alt+D (mostra/nascondi)": okD, "Ctrl+Alt+J (strumenti sugli appunti)": okJ} {
 			if ok == 0 {
-				cmds <- "warn:" + k + " è già usata da un altro programma: qui non funziona."
+				cmds <- "warn:" + Tf("%s è già usata da un altro programma: qui non funziona.", k)
 			}
 		}
 		if okD == 0 && okJ == 0 {
@@ -104,7 +104,7 @@ func startHotkey(cmds chan<- string, hwnd uintptr) {
 				if ok && !setClipboardText(hwnd, out) {
 					m = "Non riesco a scrivere negli appunti: riprova."
 				} else if ok {
-					m += "\n" + clipPreview(out) + "\n(copiato negli appunti)"
+					m += "\n" + clipPreview(out) + "\n" + T("(copiato negli appunti)")
 				}
 				c = "clip:" + m
 			}

@@ -5,7 +5,6 @@
 package main
 
 import (
-	"fmt"
 	"image"
 	"image/color"
 	"math"
@@ -296,7 +295,7 @@ func (g *Game) command(c string) bool {
 			g.pet.Wave = 70
 		}
 		g.like(0.03)
-		g.say(g.pet, "Eccomi"+g.you()+"!", 120)
+		g.say(g.pet, Tf("Eccomi%s!", g.you()), 120)
 	default:
 		switch {
 		case strings.HasPrefix(c, "clip:"): // esito degli strumenti sugli appunti (Ctrl+Alt+J)
@@ -308,13 +307,13 @@ func (g *Game) command(c string) bool {
 			if f := strings.Split(c[7:], "\n"); len(f) == 3 {
 				g.upd = f
 				traySet("update", f[0])
-				g.say(g.pet, "È uscito "+appName+" "+f[0]+"! Clic destro su di me (o sull'icona nella barra) → Installa aggiornamento.", 300)
+				g.say(g.pet, Tf("È uscito %s %s! Clic destro su di me (o sull'icona nella barra) → Installa aggiornamento.", appName, f[0]), 300)
 			}
 		case strings.HasPrefix(c, "cal:"):
 			g.calCmd(c[4:])
 		case strings.HasPrefix(c, "review:"):
 			if title, repo, ok := strings.Cut(c[7:], "\n"); ok {
-				g.note(g.pet, "Ti chiedono una review su "+repo+": «"+title+"».", 60*20)
+				g.note(g.pet, Tf("Ti chiedono una review su %s: «%s».", repo, title), 60*20)
 			}
 		case strings.HasPrefix(c, "ci:"):
 			g.ciResult(strings.Split(c[3:], "\n"))
@@ -330,7 +329,7 @@ func (g *Game) command(c string) bool {
 			g.aiCmd(c[3:])
 		case strings.HasPrefix(c, "chatfail:"):
 			g.lastPoke = g.tick
-			g.say(g.pet, "Non riesco a pensare: "+c[9:]+".", 240)
+			g.say(g.pet, Tf("Non riesco a pensare: %s.", T(c[9:])), 240)
 		case strings.HasPrefix(c, "geo:"):
 			g.cityFound(strings.Split(c[4:], "\n"))
 		case strings.HasPrefix(c, "warn:"): // avvisi da altri thread: li dice quando ha finito di arrivare
@@ -338,9 +337,9 @@ func (g *Game) command(c string) bool {
 		case strings.HasPrefix(c, "sticky:"):
 			g.stickyCmd(c[7:])
 		case strings.HasPrefix(c, "updatefail:"):
-			g.say(g.pet, "Aggiornamento non riuscito: "+c[11:], 300)
+			g.say(g.pet, Tf("Aggiornamento non riuscito: %s", T(c[11:])), 300)
 		case strings.HasPrefix(c, "updated:"): // aggiornamento installato: riavvia con la versione nuova
-			g.say(g.pet, "Aggiornato alla "+c[8:]+"! Riavvio...", 200)
+			g.say(g.pet, Tf("Aggiornato alla %s! Riavvio...", c[8:]), 200)
 			g.restart = true
 			return true
 		}
@@ -899,7 +898,7 @@ func (g *Game) handleMouse() {
 			g.feel(0.05)
 			g.like(0.02)
 			if y := g.you(); y != "" && p.rng.Intn(3) == 0 {
-				g.say(p, "Ciao"+y+"!", 120)
+				g.say(p, Tf("Ciao%s!", y), 120)
 			} else {
 				g.say(p, jokes[p.rng.Intn(len(jokes))], 200)
 			}
@@ -931,7 +930,7 @@ func (g *Game) openMenu(x, y float64) {
 		g.menu.items = append(g.menu.items, it("Parla con lui...", g.openChat))
 	}
 	if u := g.upd; u != nil {
-		g.menu.items = append(g.menu.items, it("Installa aggiornamento "+u[0], g.installUpdate))
+		g.menu.items = append(g.menu.items, it(T("Installa aggiornamento")+" "+u[0], g.installUpdate))
 	}
 	g.menu.items = append(g.menu.items,
 		it("Statistiche e obiettivi", func() { g.statsUntil = g.tick + 60*30 }),
@@ -1015,9 +1014,9 @@ func (g *Game) timeItems() []menuItem {
 	})}
 	if g.timerEnd.IsZero() {
 		for _, m := range []int{5, 10, 15} {
-			items = append(items, it(fmt.Sprintf("Timer %d minuti", m), func() {
+			items = append(items, it(Tf("Timer %d minuti", m), func() {
 				g.timerEnd = time.Now().Add(time.Duration(m) * time.Minute)
-				g.say(p, fmt.Sprintf("Ok, tra %d minuti ti chiamo.", m), 120)
+				g.say(p, Tf("Ok, tra %d minuti ti chiamo.", m), 120)
 			}))
 		}
 	} else {
@@ -1034,7 +1033,7 @@ func (g *Game) timeItems() []menuItem {
 		items = append(items, it("× "+memoLabel(m, time.Now()), func() { g.deleteMemo(m) }))
 	}
 	if n := len(g.set.Memos); n > 1 {
-		items = append(items, it(fmt.Sprintf("Cancella tutti i promemoria (%d)", n), func() {
+		items = append(items, it(Tf("Cancella tutti i promemoria (%d)", n), func() {
 			old := g.set.Memos
 			g.set.Memos = nil
 			g.set.save()
@@ -1092,6 +1091,7 @@ func main() {
 		cool: map[string]int{}, set: loadSettings(), look: mainLook,
 		pet: NewPet(float64(w)*m.DeviceScaleFactor()/2, time.Now().UnixNano())}
 	g.cur = g.pet
+	english.Store(g.set.isEnglish())
 	g.myLook = g.set.Look.build()
 	err := ebiten.RunGameWithOptions(g, &ebiten.RunGameOptions{ScreenTransparent: true, SkipTaskbar: true})
 	systray.Quit()

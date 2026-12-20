@@ -77,15 +77,15 @@ func (s *stats) rollDay(now time.Time) bool {
 func (s *stats) greeting(now time.Time, name string) string {
 	if s.LastSeen.IsZero() {
 		if name != "" {
-			return "Piacere, sono " + name + ", il tuo DevOps! Clic destro su di me per il menu."
+			return Tf("Piacere, sono %s, il tuo DevOps! Clic destro su di me per il menu.", name)
 		}
 		return "Piacere, sono il tuo DevOps! Clic destro su di me per il menu."
 	}
 	if days := int(now.Sub(s.LastSeen).Hours() / 24); days >= 2 {
-		return fmt.Sprintf("Bentornato! Mancavi da %d giorni.", days)
+		return Tf("Bentornato! Mancavi da %d giorni.", days)
 	}
 	if s.PrevThrows > 5 {
-		return fmt.Sprintf("Ieri mi hai lanciato %d volte... sto ancora girando.", s.PrevThrows)
+		return Tf("Ieri mi hai lanciato %d volte... sto ancora girando.", s.PrevThrows)
 	}
 	return ""
 }
@@ -220,20 +220,20 @@ func (s *stats) deploy(ok bool, now time.Time) {
 // text: riepilogo per il pannello.
 func (s *stats) text() string {
 	h := s.Seconds / 3600
-	t := fmt.Sprintf("Statistiche\n\nFinestre hackerate: %d\nDeploy riusciti: %d  falliti: %d\nCaffè: %d\nIncendi spenti: %d\nLanci: %d\nNotifiche controllate: %d\nFinestre chiuse sotto i piedi: %d\nStrada fatta: %.0f m\nOre di lavoro: %d h %02d min\n\nObiettivi (%d/%d)\n",
+	t := Tf("Statistiche\n\nFinestre hackerate: %d\nDeploy riusciti: %d  falliti: %d\nCaffè: %d\nIncendi spenti: %d\nLanci: %d\nNotifiche controllate: %d\nFinestre chiuse sotto i piedi: %d\nStrada fatta: %.0f m\nOre di lavoro: %d h %02d min\n\nObiettivi (%d/%d)\n",
 		s.Hacks, s.Deploys, s.Fails, s.Coffees, s.Fires, s.Throws, s.Notifs, s.Closed, s.Meters, h, s.Seconds%3600/60, len(s.Done), len(achievements))
 	for _, a := range achievements {
 		mark := "[  ]"
 		if s.has(a.name) {
 			mark = "[OK]"
 		}
-		t += fmt.Sprintf("%s %s - %s\n", mark, a.name, a.desc)
+		t += fmt.Sprintf("%s %s - %s\n", mark, T(a.name), T(a.desc))
 	}
 	n := s.Needs
-	t += fmt.Sprintf("\nCarattere: %s\nRapporto con te: %s\nGiorni insieme: %d\nFame %d%%  Sete %d%%  Noia %d%%  Sonno %d%%",
-		s.Traits.text(), bond(s.Affection), s.Days, int(n.Hunger*100), int(n.Thirst*100), int(n.Bored*100), int(n.Sleepy*100))
+	t += Tf("\nCarattere: %s\nRapporto con te: %s\nGiorni insieme: %d\nFame %d%%  Sete %d%%  Noia %d%%  Sonno %d%%",
+		s.Traits.text(), T(bond(s.Affection)), s.Days, int(n.Hunger*100), int(n.Thirst*100), int(n.Bored*100), int(n.Sleepy*100))
 	if s.Incidents > 0 {
-		t += fmt.Sprintf("\nIncidenti risolti: %d (record %.1f s)", s.Incidents, s.IncBest)
+		t += Tf("\nIncidenti risolti: %d (record %.1f s)", s.Incidents, s.IncBest)
 	}
 	t += s.weekText()
 	return t

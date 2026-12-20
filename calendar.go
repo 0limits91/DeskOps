@@ -263,7 +263,7 @@ func (g *Game) calNow(now time.Time) bool {
 			if title == "" {
 				title = "riunione"
 			}
-			g.note(g.pet, fmt.Sprintf("Alle %s: «%s». Mi preparo le cuffie.", e.Start.Format("15:04"), title), 60*30)
+			g.note(g.pet, Tf("Alle %s: «%s». Mi preparo le cuffie.", e.Start.Format("15:04"), title), 60*30)
 		}
 	}
 	return busy

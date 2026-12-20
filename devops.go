@@ -68,9 +68,9 @@ func commitLine(p *Pet, subject string, now time.Time) string {
 	case strings.Contains(low, "fix"):
 		return pick(p, "Ancora un 'fix'?", "Il fix del fix, classico.", "Fix! Speriamo sia l'ultimo.")
 	case len([]rune(strings.TrimSpace(subject))) < 8:
-		return "«" + subject + "»... un messaggio di commit un po' corto, eh."
+		return Tf("«%s»... un messaggio di commit un po' corto, eh.", subject)
 	}
-	return pick(p, "Commit: «"+subject+"». Bel lavoro!", "Un altro mattone nel repo.", "Committato! Ora i test.")
+	return pick(p, Tf("Commit: «%s». Bel lavoro!", subject), "Un altro mattone nel repo.", "Committato! Ora i test.")
 }
 
 // --- chat con l'IA (facoltativa, con la tua chiave) ---
@@ -175,7 +175,7 @@ func chatAct(name string, raw []byte, now time.Time) (cmd, res string, bad bool)
 		if in.Minuti < 1 || in.Minuti > 240 {
 			return "", "minuti da 1 a 240", true
 		}
-		return fmt.Sprintf("ai:timer %d", in.Minuti), "timer avviato", false
+		return Tf("ai:timer %d", in.Minuti), "timer avviato", false
 	case "promemoria":
 		at, ok := parseMemoTime(in.Quando, now)
 		txt := strings.Join(strings.Fields(in.Testo), " ")
@@ -315,17 +315,17 @@ func (g *Game) chatSystem(now time.Time) string {
 		you = "(non te l'ha detto)"
 	}
 	return fmt.Sprintf(`Sei %s, un piccolo programmatore DevOps animato che vive sul desktop Windows dell'utente: cammini sulle finestre, bevi caffè, fai deploy e hai un gatto in ufficio.
-Rispondi sempre in italiano, nel personaggio, con al massimo due frasi brevi, tono simpatico da collega. Niente markdown, niente emoji, niente elenchi.
+Rispondi sempre in %s, nel personaggio, con al massimo due frasi brevi, tono simpatico da collega. Niente markdown, niente emoji, niente elenchi.
 Se l'utente ti chiede di fare qualcosa (timer, promemoria, pomodoro, un'azione, spegnere o accendere un'opzione) usa lo strumento adatto; se non lo chiede, non usarli.
 Contesto: sono le %s di %s; sei %s. Oggi l'utente ha lavorato %d minuti, hai bevuto %d caffè e ricevuto %d visite. Nome dell'utente: %s.`,
-		name, now.Format("15:04"), giorni[now.Weekday()], mood, t.Seconds/60, t.Coffees, t.Visits, you)
+		name, map[bool]string{false: "italiano", true: "inglese"}[english.Load()], now.Format("15:04"), giorni[now.Weekday()], mood, t.Seconds/60, t.Coffees, t.Visits, you)
 }
 
 var giorni = [...]string{"domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"}
 
 // openChat apre la casella per scrivergli.
 func (g *Game) openChat() {
-	f := &form{title: "Parla con " + map[bool]string{true: "lui", false: g.set.Name}[g.set.Name == ""], memo: true, chat: true}
+	f := &form{title: map[bool]string{true: T("Parla con lui"), false: Tf("Parla con %s", g.set.Name)}[g.set.Name == ""], memo: true, chat: true}
 	f.cols[0] = []formRow{
 		{label: "Il tuo messaggio", kind: rowHead},
 		{label: "Messaggio", kind: rowText, txt: &f.memoText,
@@ -355,12 +355,12 @@ func (g *Game) ciResult(f []string) {
 		g.st.Today.Green++
 		g.confetti(p.X, p.Y-60*g.world.S)
 		g.feel(0.1)
-		g.say(p, "Build verde: «"+f[1]+"» su "+f[2]+"!", 240)
+		g.say(p, Tf("Build verde: «%s» su %s!", f[1], f[2]), 240)
 		return
 	}
 	g.st.Today.Red++
 	p.EndAct(actSleep)
 	p.StartAct(actFire, 60*8)
 	g.feel(-0.1)
-	g.say(p, "Build rossa: «"+f[1]+"» su "+f[2]+". Spengo l'incendio!", 300)
+	g.say(p, Tf("Build rossa: «%s» su %s. Spengo l'incendio!", f[1], f[2]), 300)
 }

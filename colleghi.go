@@ -17,26 +17,26 @@ func (g *Game) script(v visitor) []line {
 	var out []line
 	switch {
 	case rel > 0.3:
-		out = append(out, line{1, "Ehi " + short + "! Che piacere."})
+		out = append(out, line{1, Tf("Ehi %s! Che piacere.", short)})
 	case rel < -0.3:
-		out = append(out, line{1, "Ah... sei tu, " + short + "."})
+		out = append(out, line{1, Tf("Ah... sei tu, %s.", short)})
 	}
 	if g.colCake {
-		out = append(out, line{0, name + ": Oggi compio gli anni! Ho portato la torta."}, line{1, "Tanti auguri " + short + "! Una fetta grande, grazie."})
+		out = append(out, line{0, T(name) + ": " + T("Oggi compio gli anni! Ho portato la torta.")}, line{1, Tf("Tanti auguri %s! Una fetta grande, grazie.", short)})
 	}
 	for i, t := range g.colLines {
 		if i == 0 {
-			t = name + ": " + t
+			t = T(name) + ": " + T(t)
 		}
 		out = append(out, line{i % 2, t})
 	}
 	if g.buddy != nil {
-		out = append(out, line{2, g.buddyV.short() + ": " + g.buddyV.gossip},
+		out = append(out, line{2, g.buddyV.short() + ": " + T(g.buddyV.gossip)},
 			line{0, map[bool]string{true: "Non me ne parlare...", false: "Ahah, tipico!"}[v.grumpy]})
 	}
 	switch {
 	case rel > 0.3:
-		out = append(out, line{1, "Grazie " + short + ", passa quando vuoi."})
+		out = append(out, line{1, Tf("Grazie %s, passa quando vuoi.", short)})
 	case rel < -0.3:
 		out = append(out, line{1, "Sì sì... ora però devo lavorare."})
 	}
@@ -89,7 +89,7 @@ func (g *Game) occasions() {
 				spots = holidaySpots
 			}
 			g.holiday, g.holidayDay = v.short(), st.Day
-			g.note(p, "Cartolina da "+v.short()+":\n«Saluti da "+spots[p.rng.Intn(len(spots))]+"!\nNon rompete la produzione\nmentre sono in ferie.»", 1500)
+			g.note(p, Tf("Cartolina da %s:\n«Saluti da %s!\nNon rompete la produzione\nmentre sono in ferie.»", v.short(), T(spots[p.rng.Intn(len(spots))])), 1500)
 			return
 		}
 	}
