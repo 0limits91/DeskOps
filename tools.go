@@ -147,6 +147,7 @@ func (g *Game) toolsTick() {
 	if t.pomoOn && now.After(t.pomoEnd) {
 		if !t.pomoRest {
 			t.pomoRest = true
+			g.st.Today.Pomos++
 			brk := g.set.PomoBreak
 			if t.pomoN%4 == 0 { // ogni quattro pomodori una pausa lunga
 				brk *= 3

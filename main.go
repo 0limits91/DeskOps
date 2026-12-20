@@ -320,6 +320,7 @@ func (g *Game) command(c string) bool {
 			g.ciResult(strings.Split(c[3:], "\n"))
 		case strings.HasPrefix(c, "commit:"):
 			g.st.event("commit")
+			g.st.Today.Commits++
 			g.say(g.pet, commitLine(g.pet, c[7:], time.Now()), 220)
 		case strings.HasPrefix(c, "chat:"):
 			g.lastPoke = g.tick
@@ -1022,7 +1023,13 @@ func (g *Game) timeItems() []menuItem {
 	} else {
 		items = append(items, it("Annulla il timer", func() { g.timerEnd = time.Time{} }))
 	}
-	items = append(items, it("Nuovo promemoria...", g.openMemo))
+	items = append(items, it("Nuovo promemoria...", g.openMemo), it("Riepilogo della settimana", func() {
+		if t := g.st.weekSummary(time.Now()); t != "" {
+			g.note(p, strings.Replace(t, "Buon fine settimana!", "", 1), 60*30)
+		} else {
+			g.say(p, "Questa settimana non abbiamo ancora lavorato!", 150)
+		}
+	}))
 	for _, m := range g.set.Memos { // uno per riga: il clic cancella solo quello
 		items = append(items, it("× "+memoLabel(m, time.Now()), func() { g.deleteMemo(m) }))
 	}

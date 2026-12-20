@@ -42,3 +42,21 @@ func TestRiunioneDaCalendario(t *testing.T) {
 		t.Fatal("durante la riunione deve risultare occupato")
 	}
 }
+
+func TestRiepilogoSettimana(t *testing.T) {
+	fri := time.Date(2026, 12, 18, 17, 30, 0, 0, time.Local)
+	st := &stats{Week: []dayLog{
+		{Day: "2026-12-11", Seconds: 9 * 3600, Commits: 50}, // venerdì scorso: non conta
+		{Day: "2026-12-14", Seconds: 7 * 3600, Pomos: 4, Commits: 3, Green: 2, Meetings: 1, Coffees: 2},
+		{Day: "2026-12-16", Seconds: 9 * 3600, Pomos: 2, Commits: 5, Red: 1, Coffees: 3},
+	}, Today: dayLog{Day: "2026-12-18", Seconds: 4 * 3600, Commits: 1}}
+	got := st.weekSummary(fri)
+	for _, w := range []string{"20 h 00 min in 3 giorni", "Pomodori: 6", "Commit: 9", "2 verdi, 1 rosse", "mer (9 h 00 min)", "Caffè: 5"} {
+		if !strings.Contains(got, w) {
+			t.Fatalf("manca %q in %q", w, got)
+		}
+	}
+	if (&stats{}).weekSummary(fri) != "" {
+		t.Fatal("senza lavoro niente riepilogo")
+	}
+}

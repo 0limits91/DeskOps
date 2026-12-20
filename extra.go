@@ -36,6 +36,7 @@ type incident struct {
 type dayLog struct {
 	Day                                         string
 	Seconds, Coffees, Visits, Breaks, Incidents int
+	Pomos, Commits, Green, Red, Meetings        int // per il riepilogo del venerdì
 	Events                                      []string
 }
 
@@ -71,6 +72,41 @@ func (d dayLog) diary() string {
 		t += "\nMomento top: " + eventName(d.Events[len(d.Events)-1])
 	}
 	return t
+}
+
+// weekSummary: il riepilogo della settimana lavorativa (da lunedì a oggi); "" se non hai lavorato.
+func (st *stats) weekSummary(now time.Time) string {
+	mon := now.AddDate(0, 0, -(int(now.Weekday())+6)%7).Format("2006-01-02")
+	var tot dayLog
+	days, best, bestDay := 0, 0, ""
+	for _, d := range append(slices.Clone(st.Week), st.Today) {
+		if d.Day < mon || d.Day > now.Format("2006-01-02") || d.Seconds < 10*60 {
+			continue
+		}
+		days++
+		tot.Seconds += d.Seconds
+		tot.Coffees += d.Coffees
+		tot.Pomos += d.Pomos
+		tot.Commits += d.Commits
+		tot.Green += d.Green
+		tot.Red += d.Red
+		tot.Meetings += d.Meetings
+		if d.Seconds > best {
+			best, bestDay = d.Seconds, d.Day
+		}
+	}
+	if days == 0 {
+		return ""
+	}
+	t := fmt.Sprintf("La tua settimana\nLavoro: %s in %d giorni\nPomodori: %d   Commit: %d   Riunioni: %d",
+		hm(tot.Seconds), days, tot.Pomos, tot.Commits, tot.Meetings)
+	if tot.Green+tot.Red > 0 {
+		t += fmt.Sprintf("\nBuild: %d verdi, %d rosse", tot.Green, tot.Red)
+	}
+	if tm, err := time.Parse("2006-01-02", bestDay); err == nil && days > 1 {
+		t += fmt.Sprintf("\nGiorno più lungo: %s (%s)", weekdayShort[tm.Weekday()], hm(best))
+	}
+	return t + fmt.Sprintf("\nCaffè: %d. Buon fine settimana!", tot.Coffees)
 }
 
 // weekText: la settimana per il pannello delle statistiche.
@@ -409,6 +445,7 @@ func (g *Game) extraTick() {
 			g.say(p, "Shh... sei in riunione. Faccio piano.", 150)
 			g.meeting = true
 			st.event("riunione")
+			st.Today.Meetings++
 			if now := time.Now(); !st.doneToday("riunione-" + strconv.Itoa(now.Hour())) {
 				st.DoneToday = append(st.DoneToday, "riunione-"+strconv.Itoa(now.Hour()))
 				st.MeetAt[now.Weekday()][now.Hour()]++
@@ -459,6 +496,13 @@ func (g *Game) extraTick() {
 		st.DoneToday = append(st.DoneToday, "auguri")
 		g.say(p, greet, 260)
 		return
+	}
+	// venerdì pomeriggio: il riepilogo della settimana, al posto del diario
+	if now.Weekday() == time.Friday && now.Hour() >= 17 && st.Today.Seconds > 30*60 && !st.doneToday("settimana") {
+		if t := st.weekSummary(now); t != "" {
+			st.DoneToday = append(st.DoneToday, "settimana", "diario")
+			g.note(p, t, 60*40)
+		}
 	}
 	// diario di fine giornata
 	if now.Hour() >= 18 && st.Today.Seconds > 30*60 && !st.doneToday("diario") {

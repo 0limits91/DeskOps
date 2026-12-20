@@ -141,7 +141,7 @@ var guideSections = []struct {
 		"Feste: albero a Natale, zucca ad Halloween,",
 		"   ventilatore d'estate, auguri del giorno",
 		"Sogna le cose della giornata mentre dorme",
-		"Diario alle 18; la settimana nelle Statistiche",
+		"Diario alle 18; il venerdì il riepilogo settimanale",
 		"Guardaroba: vestiti sbloccati con gli obiettivi;",
 		"   impermeabile giallo quando piove",
 	}},

@@ -352,11 +352,13 @@ func (g *Game) ciResult(f []string) {
 	p := g.pet
 	g.st.event("ci")
 	if f[0] == "success" {
+		g.st.Today.Green++
 		g.confetti(p.X, p.Y-60*g.world.S)
 		g.feel(0.1)
 		g.say(p, "Build verde: «"+f[1]+"» su "+f[2]+"!", 240)
 		return
 	}
+	g.st.Today.Red++
 	p.EndAct(actSleep)
 	p.StartAct(actFire, 60*8)
 	g.feel(-0.1)
