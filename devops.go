@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -16,8 +15,8 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 )
 
-// ciRepo e gitDir: cosa seguire, scelti nelle impostazioni (vuoti: niente controlli).
-var ciRepo, gitDir atomic.Value
+// gitDir: la cartella git di cui commentare i commit (vuota: niente controlli).
+var gitDir atomic.Value
 
 type ciRun struct {
 	ID         int64  `json:"id"`
@@ -35,46 +34,6 @@ func newestFinished(runs []ciRun, seen int64) (ciRun, bool) {
 		}
 	}
 	return ciRun{}, false
-}
-
-// startCI controlla ogni 2 minuti le GitHub Actions del repository pubblico scelto e manda
-// "ci:success|failure\nnome\nbranch". Al primo giro si annota solo dove si è arrivati.
-func startCI(cmds chan<- string) {
-	go func() {
-		cl := &http.Client{Timeout: 20 * time.Second}
-		var seen int64
-		lastRepo := ""
-		for ; ; time.Sleep(2 * time.Minute) {
-			repo, _ := ciRepo.Load().(string)
-			if repo == "" {
-				continue
-			}
-			req, _ := http.NewRequest("GET", "https://api.github.com/repos/"+repo+"/actions/runs?per_page=10", nil)
-			req.Header.Set("Accept", "application/vnd.github+json")
-			req.Header.Set("User-Agent", "deskops-ci")
-			resp, err := cl.Do(req)
-			if err != nil {
-				continue
-			}
-			var r struct {
-				Runs []ciRun `json:"workflow_runs"`
-			}
-			ok := resp.StatusCode == 200 && json.NewDecoder(resp.Body).Decode(&r) == nil
-			resp.Body.Close()
-			if !ok {
-				continue
-			}
-			run, found := newestFinished(r.Runs, seen)
-			if !found {
-				continue
-			}
-			first := repo != lastRepo
-			lastRepo, seen = repo, run.ID
-			if !first {
-				cmds <- "ci:" + run.Conclusion + "\n" + run.Name + "\n" + run.Branch
-			}
-		}
-	}()
 }
 
 // startCommits guarda ogni 20 secondi l'ultimo commit della cartella git scelta e manda "commit:<messaggio>".

@@ -202,7 +202,7 @@ func (g *Game) start() {
 	g.poll.svc.set(g.set.Services)
 	updateRepo.Store(g.set.UpdateRepo)
 	startUpdater(g.cmds)
-	ciRepo.Store(g.set.CIRepo)
+	forge.Store(g.set.forgeCfg())
 	gitDir.Store(g.set.GitDir)
 	startCI(g.cmds)
 	startCommits(g.cmds)
@@ -307,6 +307,10 @@ func (g *Game) command(c string) bool {
 				g.upd = f
 				traySet("update", f[0])
 				g.say(g.pet, "È uscito "+appName+" "+f[0]+"! Clic destro su di me (o sull'icona nella barra) → Installa aggiornamento.", 300)
+			}
+		case strings.HasPrefix(c, "review:"):
+			if title, repo, ok := strings.Cut(c[7:], "\n"); ok {
+				g.note(g.pet, "Ti chiedono una review su "+repo+": «"+title+"».", 60*20)
 			}
 		case strings.HasPrefix(c, "ci:"):
 			g.ciResult(strings.Split(c[3:], "\n"))

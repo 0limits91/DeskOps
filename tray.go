@@ -42,8 +42,14 @@ type settings struct {
 	Services []string `json:"services,omitempty"`
 	// repository GitHub "proprietario/nome" da cui scaricare gli aggiornamenti (vuoto: nessun controllo)
 	UpdateRepo string `json:"updateRepo,omitempty"`
-	// repository GitHub pubblico di cui seguire le Actions, e cartella git di cui commentare i commit
-	CIRepo string `json:"ciRepo,omitempty"`
+	// repository di cui seguire le pipeline, separati da virgola ("proprietario/nome" o "gitlab:gruppo/progetto"),
+	// token facoltativi (repository privati e review) e server GitLab (vuoto: gitlab.com)
+	CIRepo  string `json:"ciRepo,omitempty"`
+	GHToken string `json:"githubToken,omitempty"`
+	GLURL   string `json:"gitlabURL,omitempty"`
+	GLToken string `json:"gitlabToken,omitempty"`
+	Reviews bool   `json:"reviews"`
+	// cartella git di cui commentare i commit
 	GitDir string `json:"gitDir,omitempty"`
 	// chat con Claude: va attivata; chiave facoltativa (altrimenti ANTHROPIC_API_KEY o "ant auth login")
 	AIChat bool   `json:"aiChat"`
@@ -92,7 +98,7 @@ func settingsPath() string { return filepath.Join(dataDir(), "deskops.json") }
 func defaultSettings() settings {
 	return settings{Hack: true, Cat: true, Look: lookSet{Beard: true, Glasses: true}, Arrive: 7, Leave: 19,
 		PomoWork: 25, PomoBreak: 5, JiggleIdle: 3,
-		Visits: true, Incidents: true, ReadWin: true, Roam: true, Mic: true, Photos: true}
+		Reviews: true, Visits: true, Incidents: true, ReadWin: true, Roam: true, Mic: true, Photos: true}
 }
 
 func loadSettings() settings {

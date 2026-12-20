@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/color"
 	"math"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -46,7 +47,8 @@ type form struct {
 	memo             bool // modulo del promemoria invece delle impostazioni
 	chat             bool // casella per parlare con lui (usa memoText)
 	ci, git, key     string
-	welcome          bool // primo avvio: solo le domande essenziali
+	ght, glu, glt    string // token GitHub, server e token GitLab
+	welcome          bool   // primo avvio: solo le domande essenziali
 	memoText, memoAt string
 	cols             [3][]formRow
 	focus            *string
@@ -106,7 +108,8 @@ const (
 
 func newForm(s settings) *form {
 	f := &form{title: "Impostazioni", s: s, city: s.City, svc: strings.Join(s.Services, ", "),
-		bd: birthdayText(s.Birthday), name: s.Name, repo: s.UpdateRepo, you: s.UserName, ci: s.CIRepo, git: s.GitDir, key: s.AIKey}
+		bd: birthdayText(s.Birthday), name: s.Name, repo: s.UpdateRepo, you: s.UserName, ci: s.CIRepo, git: s.GitDir, key: s.AIKey,
+		ght: s.GHToken, glu: s.GLURL, glt: s.GLToken}
 	l := &f.s.Look
 	f.cols[0] = []formRow{
 		{label: "Personaggio", kind: rowHead},
@@ -148,8 +151,16 @@ func newForm(s settings) *form {
 	}
 	f.cols[2] = []formRow{
 		{label: "DevOps e IA", kind: rowHead},
-		{label: "CI da seguire", kind: rowText, txt: &f.ci,
-			help: "Repository GitHub pubblico (proprietario/nome): esulta quando le Actions passano, spegne l'incendio quando falliscono."},
+		{label: "Repository da seguire", kind: rowText, txt: &f.ci,
+			help: "Uno o più, separati da virgola: proprietario/nome per GitHub, gitlab:gruppo/progetto per GitLab (va bene anche l'indirizzo). Esulta quando la pipeline passa, spegne l'incendio quando fallisce."},
+		{label: "Token GitHub", kind: rowText, txt: &f.ght, secret: true,
+			help: "Facoltativo: serve per i repository privati e per le review. Basta un token in sola lettura. Resta in chiaro in deskops.json e va solo a api.github.com."},
+		{label: "Server GitLab", kind: rowText, txt: &f.glu,
+			help: "Vuoto: gitlab.com. Per un GitLab aziendale scrivi il suo indirizzo, per esempio https://gitlab.azienda.it."},
+		{label: "Token GitLab", kind: rowText, txt: &f.glt, secret: true,
+			help: "Facoltativo: repository privati e merge request da rivedere. Basta lo scope read_api. Resta in chiaro in deskops.json e va solo al server GitLab."},
+		{label: "Avvisa per le review", kind: rowBool, b: &f.s.Reviews,
+			help: "Con un token: ti avvisa con un post-it quando qualcuno ti chiede di rivedere una pull request o una merge request."},
 		{label: "Cartella git", kind: rowText, txt: &f.git,
 			help: "Percorso di un tuo progetto git, per esempio D:\\progetti\\app: commenta ogni tuo commit. Tutto in locale."},
 		{label: "Chat con l'IA", kind: rowBool, b: &f.s.AIChat,
@@ -218,10 +229,19 @@ func (f *form) result() (settings, string) {
 	}
 	s.Services = strings.FieldsFunc(f.svc, func(r rune) bool { return r == ',' || r == ';' || r == ' ' })
 	s.UpdateRepo = strings.Trim(strings.TrimSpace(f.repo), "/")
-	s.CIRepo = strings.Trim(strings.TrimSpace(f.ci), "/")
-	if s.CIRepo != "" && strings.Count(s.CIRepo, "/") != 1 {
-		return s, "CI: scrivi proprietario/nome del repository GitHub."
+	s.GHToken, s.GLToken = strings.TrimSpace(f.ght), strings.TrimSpace(f.glt)
+	s.GLURL = strings.TrimRight(strings.TrimSpace(f.glu), "/")
+	if u, err := url.Parse(s.GLURL); s.GLURL != "" && (err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http") {
+		return s, "Server GitLab: scrivi l'indirizzo completo, per esempio https://gitlab.azienda.it."
 	}
+	repos := splitList(f.ci)
+	for i, r := range repos {
+		repos[i] = strings.Trim(r, "/")
+		if k, _ := parseRepo(r, hostOf(s.GLURL)); k == "" {
+			return s, "Repository «" + r + "»: scrivi proprietario/nome (GitHub) o gitlab:gruppo/progetto."
+		}
+	}
+	s.CIRepo = strings.Join(repos, ", ")
 	s.GitDir = strings.Trim(strings.TrimSpace(f.git), "\"")
 	s.AIKey = strings.TrimSpace(f.key)
 	if s.UpdateRepo != "" && strings.Count(s.UpdateRepo, "/") != 1 {
@@ -326,10 +346,13 @@ func (g *Game) applySettings(s settings) {
 	g.poll.svc.set(s.Services)
 	g.updateWear()
 	updateRepo.Store(s.UpdateRepo)
-	ciRepo.Store(s.CIRepo)
+	forge.Store(s.forgeCfg())
 	gitDir.Store(s.GitDir)
 	for name, on := range map[string]bool{"hack": s.Hack, "sound": s.Sound, "cat": s.Cat, "push": s.Push, "presence": s.JigglePresence} {
 		syncTray(name, on)
+	}
+	for name, b := range s.flags() {
+		syncTray(name, *b)
 	}
 	syncPomo(s)
 }
