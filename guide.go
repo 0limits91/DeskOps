@@ -186,6 +186,7 @@ var guideSections = []struct {
 		"   Comportamento (hack, suoni, gatto, finestre,",
 		"   avvio con Windows), jiggler, pomodoro,",
 		"   aggiornamento, impostazioni, statistiche, guida",
+		"Privacy e disturbo: spegni ciò che disturba",
 		"Ctrl+Alt+D: mostra o nascondi",
 		"Ctrl+Alt+J: strumenti sugli appunti",
 		"Dopo una cancellazione: Annulla per 8 secondi",

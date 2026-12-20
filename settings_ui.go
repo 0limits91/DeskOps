@@ -48,7 +48,7 @@ type form struct {
 	ci, git, key     string
 	welcome          bool // primo avvio: solo le domande essenziali
 	memoText, memoAt string
-	cols             [2][]formRow
+	cols             [3][]formRow
 	focus            *string
 	cur              int  // posizione del cursore nel campo, in caratteri
 	all              bool // tutto il campo selezionato (Ctrl+A)
@@ -140,6 +140,13 @@ func newForm(s settings) *form {
 			help: "Indirizzi web separati da virgola, controllati ogni minuto: se uno non risponde, il rack diventa rosso."},
 		{label: "Aggiornamenti da", kind: rowText, txt: &f.repo,
 			help: "Repository GitHub (proprietario/nome) da cui proporti le versioni nuove. Vuoto: nessun controllo."},
+		{label: "Privacy e disturbo", kind: rowHead},
+	}
+	fl := f.s.flags()
+	for _, x := range flagInfo {
+		f.cols[1] = append(f.cols[1], formRow{label: x.label, kind: rowBool, b: fl[x.key], help: x.help})
+	}
+	f.cols[2] = []formRow{
 		{label: "DevOps e IA", kind: rowHead},
 		{label: "CI da seguire", kind: rowText, txt: &f.ci,
 			help: "Repository GitHub pubblico (proprietario/nome): esulta quando le Actions passano, spegne l'incendio quando falliscono."},
@@ -171,7 +178,7 @@ func newWelcomeForm(s settings) *form {
 		{label: "Va a casa alle", kind: rowNum, num: &f.s.Leave, lo: 13, hi: 23, step: 1, unit: ":00",
 			help: "A che ora saluta e va a casa."},
 	}
-	f.cols[1] = nil
+	f.cols[1], f.cols[2] = nil, nil
 	f.setFocus(&f.you)
 	return f
 }
@@ -303,7 +310,7 @@ func (g *Game) applySettings(s settings) {
 	old := g.set
 	g.set = s
 	s.save()
-	g.world.Push = s.Push
+	g.syncFlags()
 	if s.Sound && g.snd == nil {
 		g.snd = newSounds()
 	}
@@ -363,9 +370,15 @@ func (g *Game) warnTick() {
 func (g *Game) formGeom() (x, y, w, h, colW, rowH float64) {
 	dpi := g.world.S / zoom
 	colW, rowH = 360*dpi, 27*dpi
-	rows := max(len(g.form.cols[0]), len(g.form.cols[1]))
-	w, h = 2*colW+3*24*dpi, 64*dpi+float64(rows)*rowH+84*dpi
-	if len(g.form.cols[1]) == 0 { // stretta: il messaggio va sopra i pulsanti, non accanto
+	rows, n := 0, 0
+	for _, c := range g.form.cols {
+		if len(c) > 0 {
+			rows, n = max(rows, len(c)), n+1
+		}
+	}
+	colW = math.Min(colW, (g.world.W-8-float64(n+1)*24*dpi)/float64(n)) // schermi stretti: colonne più strette
+	w, h = float64(n)*colW+float64(n+1)*24*dpi, 64*dpi+float64(rows)*rowH+84*dpi
+	if n == 1 { // stretta: il messaggio va sopra i pulsanti, non accanto
 		w, h = colW+2*24*dpi, h+34*dpi
 	}
 	_, l, r := g.world.floor(g.pet.X)

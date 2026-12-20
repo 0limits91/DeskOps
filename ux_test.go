@@ -136,3 +136,32 @@ func TestImpostazioniCIeChat(t *testing.T) {
 		}
 	}
 }
+
+func TestInterruttoriPrivacy(t *testing.T) {
+	s := defaultSettings()
+	if s.Quiet || !s.Visits || !s.ReadWin || !s.Roam || !s.Mic {
+		t.Fatal("di default deve comportarsi come prima")
+	}
+	g := &Game{world: World{W: 1920, Floor: 1040, S: zoom}, h: 1080, pet: NewPet(900, 1), st: &stats{}, cool: map[string]int{}, set: s}
+	g.command("readwin-off")
+	g.command("roam-off")
+	if g.set.ReadWin || readWin.Load() || !g.world.Calm {
+		t.Fatal("gli interruttori della barra devono arrivare ai sensori e al mondo")
+	}
+	g.command("readwin-on")
+	if !readWin.Load() {
+		t.Fatal("riacceso: deve tornare a leggere")
+	}
+	n := 0
+	for _, c := range newForm(s).cols {
+		for _, r := range c {
+			if r.kind == rowBool && r.b == nil {
+				t.Fatalf("riga %q senza valore", r.label)
+			}
+			n++
+		}
+	}
+	if n < 30 {
+		t.Fatalf("solo %d righe nelle impostazioni", n)
+	}
+}

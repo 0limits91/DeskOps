@@ -466,7 +466,7 @@ func (g *Game) extraTick() {
 		return
 	}
 	// incidente a sorpresa, solo se ci sei
-	if now.Hour() >= 9 && now.Hour() < 19 && !g.focusing() && idleSeconds() < 30 && p.rng.Intn(1800) == 0 && g.ready("incident", 60*60*50) {
+	if g.set.Incidents && now.Hour() >= 9 && now.Hour() < 19 && !g.focusing() && idleSeconds() < 30 && p.rng.Intn(1800) == 0 && g.ready("incident", 60*60*50) {
 		g.startIncident()
 	}
 }

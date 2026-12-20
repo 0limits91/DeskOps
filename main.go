@@ -229,6 +229,14 @@ func (g *Game) command(c string) bool {
 	if !strings.Contains(c, ":") { // un clic tuo nel menu della barra: può rispondere anche se è concentrato
 		g.lastPoke = g.tick
 	}
+	if name, on, ok := strings.Cut(c, "-o"); ok && (on == "n" || on == "ff") {
+		if b := g.set.flags()[name]; b != nil { // interruttore di Privacy e disturbo dalla barra
+			*b = on == "n"
+			g.set.save()
+			g.syncFlags()
+			return false
+		}
+	}
 	switch c {
 	case "quit":
 		return true
@@ -270,8 +278,8 @@ func (g *Game) command(c string) bool {
 		g.set.save()
 	case "push-on", "push-off":
 		g.set.Push = c == "push-on"
-		g.world.Push = g.set.Push
 		g.set.save()
+		g.syncFlags()
 	case "stats":
 		g.hidden, g.statsUntil = false, g.tick+60*30
 	case "call":
@@ -397,7 +405,7 @@ func (g *Game) sensors() {
 			if r, _, ok := w.find(fg); ok && !r.Occluder {
 				g.appFg = fg
 				if p.Free() {
-					if !g.grudge() && p.rng.Intn(3) == 0 && g.ready("fg", 60*20) && p.RocketTo(w, fg) {
+					if g.set.Roam && !g.grudge() && p.rng.Intn(3) == 0 && g.ready("fg", 60*20) && p.RocketTo(w, fg) {
 						g.say(p, "Vediamo cosa c'è qui...", 120)
 					} else {
 						p.Dir = math.Copysign(1, (r.L+r.R)/2-p.X)
@@ -615,7 +623,7 @@ func (g *Game) updateColleague() {
 	p, w, s := g.pet, &g.world, g.world.S
 	c := g.colleague
 	if c == nil {
-		if g.meeting || g.focusing() { // in riunione o durante un pomodoro i colleghi non passano
+		if g.meeting || g.focusing() || !g.set.Visits { // in riunione, durante un pomodoro o se spente, niente visite
 			return
 		}
 		if p.Free() && p.On == 0 {

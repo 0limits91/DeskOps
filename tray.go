@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 
 	"fyne.io/systray"
 )
@@ -47,15 +48,51 @@ type settings struct {
 	// chat con Claude: va attivata; chiave facoltativa (altrimenti ANTHROPIC_API_KEY o "ant auth login")
 	AIChat bool   `json:"aiChat"`
 	AIKey  string `json:"aiKey,omitempty"`
+	// cose che si possono spegnere se disturbano o leggono troppo (vedi flagInfo)
+	Quiet     bool `json:"quiet"`
+	Visits    bool `json:"visits"`
+	Incidents bool `json:"incidents"`
+	ReadWin   bool `json:"readWindows"`
+	Roam      bool `json:"followActive"`
+	Mic       bool `json:"micWatch"`
+	Photos    bool `json:"photos"`
 	// promemoria post-it in attesa, in ordine di orario
 	Memos []memo `json:"memos,omitempty"`
+}
+
+// flagInfo: gli interruttori di "Privacy e disturbo", uguali nel menu della barra e nelle impostazioni.
+var flagInfo = []struct{ key, label, help string }{
+	{"quiet", "Silenzioso", "Parla solo quando lo clicchi: niente fumetti spontanei."},
+	{"visits", "Visite dei colleghi", "Colleghi che passano a chiacchierare, pranzi di gruppo e cartoline."},
+	{"incidents", "Incidenti a sorpresa", "Ogni tanto un rack prende fuoco e ti chiede di cliccare le fiamme."},
+	{"readwin", "Legge le finestre", "Legge titolo e programma della finestra attiva per commentarli e imparare le tue abitudini. Tutto resta sul PC."},
+	{"roam", "Segue quello che fai", "Vola sulla finestra attiva, corre alle notifiche, bussa sul vetro, gioca a nascondino e insegue il cursore."},
+	{"mic", "Sente le riunioni", "Si accorge se microfono o webcam sono accesi e sta zitto. Legge solo il registro privacy di Windows."},
+	{"photos", "Foto ricordo", "Salva una foto di lui (solo lui, non lo schermo) nella cartella ricordi quando sblocchi un obiettivo."},
+}
+
+// flags collega le chiavi di flagInfo ai campi.
+func (s *settings) flags() map[string]*bool {
+	return map[string]*bool{"quiet": &s.Quiet, "visits": &s.Visits, "incidents": &s.Incidents, "readwin": &s.ReadWin,
+		"roam": &s.Roam, "mic": &s.Mic, "photos": &s.Photos}
+}
+
+// readWin e micWatch: letti dai sensori, che girano anche fuori dal ciclo di gioco.
+var readWin, micWatch atomic.Bool
+
+// syncFlags porta le opzioni dove servono: al mondo e ai sensori che girano in altri thread.
+func (g *Game) syncFlags() {
+	g.world.Push, g.world.Calm = g.set.Push, !g.set.Roam
+	readWin.Store(g.set.ReadWin)
+	micWatch.Store(g.set.Mic)
 }
 
 func settingsPath() string { return filepath.Join(dataDir(), "deskops.json") }
 
 func defaultSettings() settings {
 	return settings{Hack: true, Cat: true, Look: lookSet{Beard: true, Glasses: true}, Arrive: 7, Leave: 19,
-		PomoWork: 25, PomoBreak: 5, JiggleIdle: 3}
+		PomoWork: 25, PomoBreak: 5, JiggleIdle: 3,
+		Visits: true, Incidents: true, ReadWin: true, Roam: true, Mic: true, Photos: true}
 }
 
 func loadSettings() settings {
@@ -121,6 +158,11 @@ func startTray(icon []byte, st settings, cmds chan<- string) {
 			checks["cat"] = mBeh.AddSubMenuItemCheckbox("Gatto", "Il gatto dell'ufficio", st.Cat)
 			checks["push"] = mBeh.AddSubMenuItemCheckbox("Può spingere le finestre piccole", "Le sposta davvero", st.Push)
 			mAuto := mBeh.AddSubMenuItemCheckbox("Avvia con Windows", "", autostartEnabled())
+			mPriv := systray.AddMenuItem("Privacy e disturbo", "Cosa può leggere e quanto può interromperti")
+			fl := st.flags()
+			for _, f := range flagInfo {
+				checks[f.key] = mPriv.AddSubMenuItemCheckbox(f.label, f.help, *fl[f.key])
+			}
 			mJig := systray.AddMenuItem("Tieni sveglio il PC", "MouseJiggler")
 			jigKeys := []string{"off", "always", "60", "120", "240", "18h"}
 			jigLabels := []string{"Spento", "Sempre", "Per 1 ora", "Per 2 ore", "Per 4 ore", "Fino alle 18"}

@@ -47,7 +47,7 @@ func (g *Game) say(p *Pet, s string, frames int) {
 	if g.meeting { // in riunione: niente fumetti né voce
 		return
 	}
-	if g.focusing() && g.tick-g.lastPoke > 180 { // pomodoro: parla solo se gli hai appena chiesto qualcosa
+	if (g.focusing() || g.set.Quiet) && g.tick-g.lastPoke > 180 { // pomodoro o silenzioso: parla solo se gli hai appena chiesto qualcosa
 		return
 	}
 	keep := g.bubbles[:0]

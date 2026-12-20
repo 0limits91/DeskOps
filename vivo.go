@@ -525,7 +525,7 @@ func (g *Game) stickyCmd(arg string) {
 // --- foto ricordo ---
 
 func (g *Game) photo(name string) {
-	if g.pet.StartFidget(fidPose, 130) {
+	if g.set.Photos && g.pet.StartFidget(fidPose, 130) {
 		g.photoAt, g.photoName = g.tick+55, name
 		g.say(g.pet, "Foto ricordo! Cheese!", 120)
 	}

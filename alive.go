@@ -64,7 +64,7 @@ func (g *Game) startAlive() {
 	g.st.rollDay(now)
 	g.mood = g.st.Mood
 	g.world.Props = append(g.world.Props[:0], g.st.Props...)
-	g.world.Push = g.set.Push
+	g.syncFlags()
 	g.days = calendarFor(now, g.set.Birthday)
 	g.night = now.Hour() >= 20 || now.Hour() < 7
 	g.danceNext = g.tick + 60*60
@@ -149,7 +149,7 @@ func (g *Game) aliveTick() {
 				a.lastTitle = t
 				if line := contextLine(t); line != "" && p.Free() && g.ready("context", 60*45) {
 					g.say(p, line, 180)
-				} else if p.Free() && g.ready("knock", 60*90) && p.StartFidget(fidKnock, 70) {
+				} else if g.set.Roam && p.Free() && g.ready("knock", 60*90) && p.StartFidget(fidKnock, 70) {
 					g.say(p, "Toc toc!", 90)
 				}
 			}
@@ -214,7 +214,7 @@ func (g *Game) cursorPlay() {
 		g.feel(-0.05)
 		return
 	}
-	if len(a.curRevs) >= 4 && near && math.Abs(dx) < 350*s && p.Free() && g.ready("chase", 60*30) {
+	if len(a.curRevs) >= 4 && near && g.set.Roam && math.Abs(dx) < 350*s && p.Free() && g.ready("chase", 60*30) {
 		a.chaseUntil = g.tick + 240
 		g.say(p, "Ti prendo!", 90)
 	}

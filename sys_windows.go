@@ -218,6 +218,9 @@ var procGetWindowTextW = user32.NewProc("GetWindowTextW")
 // per quelle GetWindowText manda un messaggio al thread della finestra, che può essere fermo ad aspettare
 // il ciclo di gioco da cui stiamo chiamando, e l'app si bloccherebbe.
 func windowTitle(h uintptr) string {
+	if !readWin.Load() {
+		return ""
+	}
 	var pid uint32
 	windows.GetWindowThreadProcessId(windows.HWND(h), &pid)
 	if pid == uint32(os.Getpid()) {
@@ -230,6 +233,9 @@ func windowTitle(h uintptr) string {
 
 // processName: nome dell'eseguibile che possiede la finestra, in minuscolo (es. "code.exe").
 func processName(h uintptr) string {
+	if !readWin.Load() {
+		return ""
+	}
 	var pid uint32
 	windows.GetWindowThreadProcessId(windows.HWND(h), &pid)
 	ph, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
@@ -316,7 +322,7 @@ func startPoller() *poller {
 			p.bin.Store(recycleBinItems())
 			if i%3 == 0 {
 				p.online.Store(online())
-				p.meet.Store(micOrCamInUse())
+				p.meet.Store(micWatch.Load() && micOrCamInUse())
 			}
 			if i%15 == 0 {
 				p.disk.Store(diskFreePermille())

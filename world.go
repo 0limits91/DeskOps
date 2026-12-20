@@ -30,6 +30,7 @@ const (
 type World struct {
 	Props  []Prop
 	Push   bool // può spingere le finestre piccole (opzione)
+	Calm   bool // non gioca a nascondino dietro le finestre (opzione "Segue quello che fai" spenta)
 	Wins   []Rect
 	Floors []Rect // aree di lavoro dei monitor: il bordo inferiore è la barra delle applicazioni
 	W      float64
@@ -730,7 +731,7 @@ func (p *Pet) decide(w *World) {
 		p.StartAct(actCoffee, 300)
 		return
 	}
-	tried := [nOpt]bool{}
+	tried := [nOpt]bool{optPeek: w.Calm}
 	for range nOpt {
 		o := p.choose(tried)
 		if o < 0 {

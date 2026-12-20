@@ -139,7 +139,7 @@ func (g *Game) lifeTick() {
 	}
 
 	// notifiche di Windows: corre a vedere (il popup compare in basso a destra del monitor principale)
-	if g.tick%30 == 0 && g.notif.arrived() && g.ready("notif", 60*8) {
+	if g.tick%30 == 0 && g.notif.arrived() && g.set.Roam && g.ready("notif", 60*8) {
 		_, _, r := g.world.floor(-g.ox + 1)
 		if p.RunTo(r - 190*s/zoom) {
 			l.st.Notifs++
