@@ -299,7 +299,9 @@ $env:DESKOPS_SNAP = "$PWD\docs\img"; go run .; Remove-Item Env:DESKOPS_SNAP
 | `cat.go` | Il gatto: percorso a tappe e interazioni |
 | `life.go`, `alive.go` | Umore, energia, reazioni alle app e al calendario |
 | `tools.go`, `clip.go` | Jiggler, pomodoro, timer, promemoria, appunti |
-| `sys_*.go`, `audio_windows.go` | API di Windows: finestre, registro, Core Audio |
+| `sys_*.go`, `win_windows.go`, `audio_windows.go` | API di Windows: finestre, registro, Core Audio |
+| `tray.go`, `settings_ui.go` | Barra di sistema, impostazioni salvate e finestra delle impostazioni |
+| `sound.go`, `weather.go` | Suoni generati al volo, meteo da Open-Meteo |
 | `update.go` | Aggiornamenti con controllo SHA-256 |
 | `devops.go`, `forge.go` | Commit locali, chat con azioni, CI e review di GitHub e GitLab |
 | `calendar.go`, `monitor.go` | Calendario `.ics` e scelta del monitor |
@@ -308,7 +310,8 @@ $env:DESKOPS_SNAP = "$PWD\docs\img"; go run .; Remove-Item Env:DESKOPS_SNAP
 È una sola finestra trasparente grande quanto tutti i monitor, disegnata con
 [Ebitengine](https://ebitengine.org/). I clic passano alle app sotto, tranne quando il cursore è sopra il
 personaggio. Le chiamate di Windows che possono bloccare (appunti, focus, stile della finestra) girano fuori
-dal ciclo di gioco.
+dal ciclo di gioco. Per consumare poco disegna 30 fotogrammi al secondo (60 in volo o mentre lo trascini, 15
+quando dorme), la metà a batteria; quando è nascosto o un'app è a schermo intero la finestra sparisce del tutto.
 
 ## 🤝 Contribuire
 
