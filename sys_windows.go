@@ -46,16 +46,16 @@ func (c *cpuMeter) usage() float64 {
 	return 1 - float64(di)/float64(dt)
 }
 
-// batteryLow: a batteria (non in carica) e sotto il 20%.
-func batteryLow() bool {
+// power: se va a batteria (non in carica) e se è sotto il 20%.
+func power() (onBatt, low bool) {
 	var st struct {
 		ACLine, Flag, Percent, Saver byte
 		LifeTime, FullLifeTime       uint32
 	}
 	if ok, _, _ := procGetSystemPowerStatus.Call(uintptr(unsafe.Pointer(&st))); ok == 0 {
-		return false
+		return false, false
 	}
-	return st.ACLine == 0 && st.Percent <= 20
+	return st.ACLine == 0, st.ACLine == 0 && st.Percent <= 20
 }
 
 func online() bool {
@@ -118,6 +118,16 @@ func findWindow(title string) uintptr {
 }
 
 // placeWindow porta la finestra sopra a tutto, alle coordinate fisiche indicate, senza rubare il focus.
+// showWindow mostra o nasconde la finestra senza spostarla e senza toglierle il focus.
+func showWindow(h uintptr, show bool) {
+	const noSize, noMove, noActivate, async, showW, hideW = 0x1, 0x2, 0x10, 0x4000, 0x40, 0x80
+	f := uintptr(noSize | noMove | noActivate | async | hideW)
+	if show {
+		f = noSize | noMove | noActivate | async | showW
+	}
+	procSetWindowPos.Call(h, ^uintptr(0), 0, 0, 0, 0, f)
+}
+
 func placeWindow(h uintptr, x, y, w, hh int) {
 	const swpNoActivate, swpAsync = 0x10, 0x4000 // asincrono: la finestra vive su un altro thread, una chiamata sincrona si blocca
 	topmost := ^uintptr(0)                       // HWND_TOPMOST = -1
@@ -319,7 +329,9 @@ func startPoller() *poller {
 	go p.svc.run()
 	go func() {
 		for i := 0; ; i++ {
-			p.bin.Store(recycleBinItems())
+			if i%8 == 0 { // ogni 16 s: interroga il Cestino di tutti i dischi, anche quelli da svegliare
+				p.bin.Store(recycleBinItems())
+			}
 			if i%3 == 0 {
 				p.online.Store(online())
 				p.meet.Store(micWatch.Load() && micOrCamInUse())

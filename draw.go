@@ -258,8 +258,14 @@ func walkPose(p *Pet, s float64) pose {
 
 func (g *Game) Draw(screen *ebiten.Image) {
 	if g.hidden || g.dnd {
+		screen.Clear()
 		return
 	}
+	g.frame++
+	if g.frame%g.drawEvery() != 0 {
+		return
+	}
+	screen.Clear()
 	g.drawParticles(screen)
 	g.drawProps(screen)
 	g.drawCorner(screen)
@@ -1614,4 +1620,23 @@ func (g *Game) drawCorner(screen *ebiten.Image) {
 			d.poly(1, color.RGBA{0x5C, 0x3A, 0x1E, 0xff}, pt2{-11, -16}, pt2{11, -16})
 		}
 	}
+}
+
+// drawEvery: ogni quanti fotogrammi ridisegnare. Il disegno vettoriale è la parte che costa:
+// 60 al secondo solo quando si muove veloce, 30 di solito, 15 quando dorme. A batteria la metà.
+func (g *Game) drawEvery() int {
+	p, c := g.pet, g.cat.st
+	n := 2
+	switch {
+	case g.snap != nil:
+		return 1
+	case p.St == dragged || p.St == rocketing || p.St == falling || p.St == parachute:
+		n = 1
+	case p.St == idle && p.Act == actSleep && (!g.set.Cat || c == catSit || c == catSleep || c == catLaptop):
+		n = 4
+	}
+	if g.onBatt {
+		n = min(4, n*2)
+	}
+	return n
 }

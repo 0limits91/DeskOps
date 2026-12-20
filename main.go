@@ -62,6 +62,9 @@ type Game struct {
 	cpu             cpuMeter
 	cpuHot          int
 	offline, lowBat bool
+	onBatt          bool // a batteria: disegna più piano
+	gone            bool // nascosto: finestra invisibile per Windows, così Ebiten non la presenta
+	frame           int  // fotogrammi disegnati o saltati, per drawEvery
 	keys            keySampler
 	keyTicks        []int
 	lastHour        int
@@ -145,6 +148,11 @@ func (g *Game) Update() error {
 		}
 		g.movieMode(busy && cat == "video")
 		g.dnd = busy && !g.movie
+	}
+	// anche vuota, la finestra visibile viene presentata a ogni fotogramma; invisibile, Ebiten salta la presentazione
+	if gone := g.hidden || g.dnd; gone != g.gone && g.hwnd != 0 {
+		g.gone = gone
+		showWindow(g.hwnd, !gone)
 	}
 	if g.hidden || g.paused || g.dnd {
 		g.setPass(true)
@@ -470,7 +478,8 @@ func (g *Game) sensors() {
 		g.say(p, "CPU al 100%... va tutto bene.", 180)
 	}
 	// batteria scarica
-	low := batteryLow()
+	onBatt, low := power()
+	g.onBatt = onBatt
 	if low && p.Free() && !(p.St == idle && p.Act == actBattery) && g.ready("battery", 60*90) {
 		p.StartAct(actBattery, 600)
 		g.say(p, "Batteria scarica! Dov'è il caricatore?", 180)
@@ -1093,6 +1102,7 @@ func main() {
 	g.cur = g.pet
 	english.Store(g.set.isEnglish())
 	g.myLook = g.set.Look.build()
+	ebiten.SetScreenClearedEveryFrame(false) // Draw salta dei fotogrammi: resta a schermo l'ultimo disegnato
 	err := ebiten.RunGameWithOptions(g, &ebiten.RunGameOptions{ScreenTransparent: true, SkipTaskbar: true})
 	systray.Quit()
 	if g.st != nil {

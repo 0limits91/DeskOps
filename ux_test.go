@@ -193,3 +193,23 @@ func TestChatConAzioni(t *testing.T) {
 		t.Fatal("i comandi della chat non arrivano al gioco")
 	}
 }
+
+func TestFotogrammiVariabili(t *testing.T) {
+	g := &Game{pet: NewPet(900, 1)}
+	g.pet.St = walking
+	if g.drawEvery() != 2 {
+		t.Fatal("di solito 30 fotogrammi al secondo")
+	}
+	g.pet.St = rocketing
+	if g.drawEvery() != 1 {
+		t.Fatal("in volo 60")
+	}
+	g.onBatt = true
+	if g.drawEvery() != 2 {
+		t.Fatal("a batteria la metà")
+	}
+	g.pet.St, g.pet.Act = idle, actSleep
+	if g.drawEvery() != 4 {
+		t.Fatal("quando dorme 15")
+	}
+}
