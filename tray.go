@@ -49,6 +49,8 @@ type settings struct {
 	GLURL   string `json:"gitlabURL,omitempty"`
 	GLToken string `json:"gitlabToken,omitempty"`
 	Reviews bool   `json:"reviews"`
+	// monitor su cui resta: 0 tutti, 1 il primo da sinistra...
+	Monitor int `json:"monitor"`
 	// calendario: file .ics o suo indirizzo (vuoto: niente)
 	Calendar string `json:"calendar,omitempty"`
 	// cartella git di cui commentare i commit

@@ -21,7 +21,7 @@ var guideSections = []struct {
 		"Jetpack per le finestre lontane",
 		"Paracadute per scendere, si cala lungo i lati",
 		"Segue le finestre spostate, vola via se le strattoni",
-		"Passa da un monitor all'altro",
+		"Passa da un monitor all'altro, o resta su uno",
 		"Si siede sul bordo con le gambe a penzoloni",
 		"Si appoggia al lato delle finestre",
 		"Spinge le finestre piccole (opzione nel menu)",

@@ -82,3 +82,17 @@ func TestImpostazioniPiuRepository(t *testing.T) {
 		t.Fatal("server GitLab senza https:// accettato")
 	}
 }
+
+func TestUnSoloMonitor(t *testing.T) {
+	floors := []Rect{{L: 0, T: 0, R: 1920, B: 1040}, {L: 1920, T: 0, R: 3840, B: 1040}}
+	wins := []Rect{{L: 100, T: 100, R: 600, B: 500}, {L: 2000, T: 100, R: 2600, B: 500}, {L: 1800, T: 100, R: 2400, B: 500}}
+	if got := keepMonitor(append([]Rect(nil), wins...), floors, 2); len(got) != 2 || got[0].L != 2000 {
+		t.Fatalf("%+v", got)
+	}
+	if got := keepMonitor(append([]Rect(nil), wins...), floors, 0); len(got) != 3 {
+		t.Fatal("con Tutti restano tutte le finestre")
+	}
+	if n := monitorNames(1, 2); len(n) != 3 || n[2] != "2° da sinistra" {
+		t.Fatalf("%q", n)
+	}
+}

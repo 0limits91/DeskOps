@@ -374,12 +374,21 @@ func (g *Game) refreshWindows() {
 		wins[i].T -= g.oy
 		wins[i].B -= g.oy
 	}
-	g.world.Wins = wins
 	g.world.Floors = g.world.Floors[:0]
-	for _, r := range workAreas() {
+	for _, r := range monitors() {
 		g.world.Floors = append(g.world.Floors, Rect{L: float64(r.Left) - g.ox, T: float64(r.Top) - g.oy, R: float64(r.Right) - g.ox, B: float64(r.Bottom) - g.oy})
 	}
 	g.world.Floor = math.Min(workAreaBottom()-g.oy, g.h)
+	g.world.Wins = keepMonitor(wins, g.world.Floors, g.set.Monitor)
+	if m := g.set.Monitor; m > 0 && m <= len(g.world.Floors) {
+		f := g.world.Floors[m-1]
+		g.world.Floors = append(g.world.Floors[:0], f)
+		g.world.Floor = f.B
+		p := g.pet
+		if _, _, ok := g.world.find(p.On); !p.Away && p.St != dragged && (p.On != 0 && !ok || p.On == 0 && (p.X < f.L || p.X > f.R)) {
+			p.Arrive(&g.world, false) // era su un altro monitor: entra da quello scelto
+		}
+	}
 	if g.snap != nil && g.snap.wins != nil {
 		g.world.Wins = append(g.world.Wins[:0], g.snap.wins...)
 		return

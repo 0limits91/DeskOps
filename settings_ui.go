@@ -129,6 +129,8 @@ func newForm(s settings) *form {
 		{label: "Il tuo nome", kind: rowText, txt: &f.you, help: "Come ti chiama lui quando ti vuole bene. Facoltativo."},
 		{label: "Compleanno", kind: rowText, txt: &f.bd, help: "Per esempio 21/03 o 21 marzo: quel giorno ti fa la festa. Facoltativo."},
 		{label: "Città (meteo)", kind: rowText, txt: &f.city, help: helpCity},
+		{label: "Monitor", kind: rowChoice, ch: &f.s.Monitor, opts: monitorNames(len(workAreas()), s.Monitor),
+			help: "Su quale schermo vive: tutti, oppure solo uno (contati da sinistra). Le finestre degli altri schermi le ignora."},
 	}
 	f.cols[1] = []formRow{
 		{label: "Strumenti", kind: rowHead},
