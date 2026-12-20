@@ -84,7 +84,7 @@ comprese.
 <details open>
 <summary><b>🧗 Si muove come un vero scalatore</b></summary>
 
-- Cammina su finestre e barra delle applicazioni, passa da un monitor all'altro.
+- Cammina su finestre e barra delle applicazioni, passa da un monitor all'altro (o resta su quello che scegli).
 - Per raggiungere le altre finestre usa una scala telescopica, un rampino (solo in verticale), il jetpack per
   le distanze lunghe e il paracadute per scendere.
 - Segue le finestre che sposti; se le strattoni vola via.
@@ -199,9 +199,12 @@ comprese.
 | **Tieni sveglio il PC** | Sempre, per 1, 2 o 4 ore, o fino alle 18. Si ferma col PC bloccato. |
 | **Modalità presenza** | Dopo qualche minuto fermo dà una spintarella al cursore. ⚠️ Verifica che la tua azienda lo permetta. |
 | **Pomodoro** | 25 + 5 minuti (configurabili). Mentre lavori sta zitto e i colleghi non passano; in pausa consigli: acqua, schiena, sguardo lontano. |
-| **CI di GitHub** | Scrivi un repository pubblico nelle impostazioni: quando le Actions passano esulta, quando falliscono spegne l'incendio dicendo quale workflow. |
+| **CI di GitHub e GitLab** | Uno o più repository (`proprietario/nome` o `gitlab:gruppo/progetto`, anche GitLab aziendali): quando la pipeline passa esulta, quando fallisce spegne l'incendio dicendo quale. Con un token in sola lettura segue anche i repository privati. |
+| **Review da fare** | Con un token GitHub o GitLab ti avvisa con un post-it quando qualcuno ti chiede di rivedere una pull request o una merge request. |
+| **Calendario** | Un file `.ics` o il link iCal privato di Outlook o Google: 5 minuti prima di una riunione ti avvisa, poi si mette le cuffie e sta zitto. |
+| **Riepilogo settimanale** | Il venerdì pomeriggio un post-it con ore di lavoro, pomodori, commit, build verdi e rosse, riunioni. Anche dal menu → Tempo e promemoria. |
 | **Commit locali** | Indica una cartella git: commenta ogni tuo commit ("Ancora un 'fix'?"), e il venerdì sera ti fa notare l'orario. Tutto in locale. |
-| **Parla con lui** | Facoltativo: attiva "Chat con l'IA" e gli scrivi dal menu; risponde Claude, nel personaggio. Usa la tua chiave Anthropic, `ANTHROPIC_API_KEY` o `ant auth login`. |
+| **Parla con lui** | Facoltativo: attiva "Chat con l'IA" e gli scrivi dal menu; risponde Claude, nel personaggio. Puoi anche chiedergli di fare cose: "timer di 10 minuti", "ricordami il deploy alle 15", "avvia il pomodoro", "stai zitto". Usa la tua chiave Anthropic, `ANTHROPIC_API_KEY` o `ant auth login`. |
 | **Timer** | 5, 10 o 15 minuti dal menu → Tempo e promemoria. |
 | **Promemoria** | Un post-it giallo all'ora scelta (`15:30`) o tra qualche minuto (`+10`). Restano salvati; nel menu li vedi tutti e li cancelli uno per uno. |
 | **Appunti per sviluppatori** | `Ctrl+Alt+J`: formatta o compatta JSON, decodifica Base64 e JWT (con la scadenza), converte i timestamp Unix. |
@@ -223,12 +226,18 @@ comprese.
 | Ripensamenti | Dopo aver tolto scrivania, amaca o promemoria compare **Annulla** per 8 secondi |
 | Mostra o nascondi | `Ctrl+Alt+D` (se un altro programma la usa già, te lo dice) |
 | Strumenti sugli appunti | `Ctrl+Alt+J` |
-| Opzioni, impostazioni, statistiche, guida | Icona nella barra di sistema (le opzioni sono in **Comportamento**) |
+| Opzioni, impostazioni, statistiche, guida | Icona nella barra di sistema (le opzioni sono in **Comportamento** e **Privacy e disturbo**) |
 | Esci | Barra di sistema → Esci, oppure menu → Esci |
 
 Nelle **impostazioni** passa col mouse su una riga per sapere a cosa serve. Felpa, capelli e barba cambiano
 subito addosso a lui; la rotella del mouse cambia numeri e colori. **Invio** salva, **Esc** chiude (se hai
 modifiche non salvate, al primo Esc te lo ricorda).
+
+In **Privacy e disturbo** (barra di sistema o impostazioni) spegni quello che non vuoi: fumetti spontanei, visite
+dei colleghi, incidenti a sorpresa, lettura delle finestre, inseguimenti della finestra attiva e del cursore,
+modalità riunione col microfono, foto ricordo.
+
+**English:** DeskOps speaks English too. It follows the Windows language; change it in Settings → Language.
 
 La guida completa è dentro l'app: barra di sistema → **Guida alle funzionalità**.
 
@@ -239,12 +248,15 @@ La guida completa è dentro l'app: barra di sistema → **Guida alle funzionalit
 - **Meteo:** solo se scrivi una città nelle impostazioni. Il nome della città va a
   [Open-Meteo](https://open-meteo.com/) per trovarne le coordinate, poi si chiede il meteo di quelle coordinate.
 - **Servizi:** controlla solo gli indirizzi che scrivi tu.
-- **CI:** solo se scrivi un repository; chiede a GitHub le ultime esecuzioni ogni 2 minuti, senza token.
+- **CI e review:** solo se scrivi dei repository; ogni 2 minuti chiede a GitHub o al tuo GitLab le ultime pipeline.
+  I token sono facoltativi, restano in chiaro in `deskops.json` e vanno solo al loro server.
+- **Calendario:** solo se indichi un file o un link `.ics`; titoli e orari restano sul PC.
 - **Chat con l'IA:** spenta di default. Se la accendi, quello che gli scrivi (con nome, ora e un riassunto della
   giornata) va ad Anthropic. La chiave, se la metti nelle impostazioni, resta in chiaro in `deskops.json`.
 - **Aggiornamenti:** solo se imposti un repository GitHub. DeskOps **propone** la nuova versione, la installi
   tu dal menu, e solo se l'impronta SHA-256 allegata alla release corrisponde.
-- Finestre attive, volume, batteria e appunti vengono letti **in locale** e non lasciano mai il PC.
+- Finestre attive, volume, batteria e appunti vengono letti **in locale** e non lasciano mai il PC. Titoli delle
+  finestre e microfono si possono spegnere in **Privacy e disturbo**.
 
 ## 🚀 Pubblicare una versione
 
@@ -287,6 +299,9 @@ $env:DESKOPS_SNAP = "$PWD\docs\img"; go run .; Remove-Item Env:DESKOPS_SNAP
 | `tools.go`, `clip.go` | Jiggler, pomodoro, timer, promemoria, appunti |
 | `sys_*.go`, `audio_windows.go` | API di Windows: finestre, registro, Core Audio |
 | `update.go` | Aggiornamenti con controllo SHA-256 |
+| `devops.go`, `forge.go` | Commit locali, chat con azioni, CI e review di GitHub e GitLab |
+| `calendar.go`, `monitor.go` | Calendario `.ics` e scelta del monitor |
+| `i18n*.go`, `guide_en.go` | Lingua inglese: catalogo delle frasi e guida |
 
 È una sola finestra trasparente grande quanto tutti i monitor, disegnata con
 [Ebitengine](https://ebitengine.org/). I clic passano alle app sotto, tranne quando il cursore è sopra il
