@@ -14,8 +14,9 @@ import (
 
 // extra: riunioni, incidenti da spegnere, feste, sogni, diario e guardaroba.
 type extra struct {
-	meeting   bool      // microfono o webcam in uso: sta zitto
-	inc       *incident // incidente in corso (mini-gioco)
+	meeting   bool       // microfono o webcam in uso: sta zitto
+	inc       *incident  // incidente in corso (mini-gioco)
+	cal       []calEvent // riunioni del calendario nelle prossime 24 ore
 	dreamNext int
 	hotUntil  int // CPU sotto sforzo: suda
 	cpuWarm   int
@@ -402,7 +403,7 @@ func (g *Game) extraTick() {
 
 	// riunione: microfono o webcam accesi
 	if g.tick%60 == 0 {
-		m := g.poll.meet.Load()
+		m := g.calNow(time.Now()) || g.poll.meet.Load()
 		switch {
 		case m && !g.meeting:
 			g.say(p, "Shh... sei in riunione. Faccio piano.", 150)

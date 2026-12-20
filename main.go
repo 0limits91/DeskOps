@@ -204,6 +204,8 @@ func (g *Game) start() {
 	startUpdater(g.cmds)
 	forge.Store(g.set.forgeCfg())
 	gitDir.Store(g.set.GitDir)
+	calSource.Store(g.set.Calendar)
+	startCalendar(g.cmds)
 	startCI(g.cmds)
 	startCommits(g.cmds)
 	startHotkey(g.cmds, g.hwnd)
@@ -308,6 +310,8 @@ func (g *Game) command(c string) bool {
 				traySet("update", f[0])
 				g.say(g.pet, "È uscito "+appName+" "+f[0]+"! Clic destro su di me (o sull'icona nella barra) → Installa aggiornamento.", 300)
 			}
+		case strings.HasPrefix(c, "cal:"):
+			g.calCmd(c[4:])
 		case strings.HasPrefix(c, "review:"):
 			if title, repo, ok := strings.Cut(c[7:], "\n"); ok {
 				g.note(g.pet, "Ti chiedono una review su "+repo+": «"+title+"».", 60*20)

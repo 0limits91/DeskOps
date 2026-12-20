@@ -130,7 +130,8 @@ var guideSections = []struct {
 		"Pianta da annaffiare, lavagna della settimana",
 	}},
 	{"Lui e il tuo PC", []string{
-		"Microfono o webcam accesi: sta zitto (riunione)",
+		"Riunione (microfono, webcam o calendario .ics):",
+		"   ti avvisa 5 minuti prima, poi sta zitto",
 		"Segue l'app: codice, terminale, documenti,",
 		"   chat, browser, call e video",
 		"Batteria scarica: si trascina; CPU sotto",
@@ -198,6 +199,8 @@ var guideSections = []struct {
 }
 
 // guideLayout: colonne della guida, centrate sul monitor dove si trova lui.
+const guideCols = 4
+
 func (g *Game) guideLayout() (x, y, w, h float64, cols [][]string) {
 	dpi := g.world.S / zoom
 	lh := 11 * 1.35 * dpi
@@ -206,15 +209,15 @@ func (g *Game) guideLayout() (x, y, w, h float64, cols [][]string) {
 		blk := append([]string{"#" + sec.title}, sec.items...)
 		all = append(all, blk)
 	}
-	// tre colonne bilanciate per numero di righe
+	// quattro colonne bilanciate per numero di righe
 	total := 0
 	for _, b := range all {
 		total += len(b) + 1
 	}
-	cols = make([][]string, 3)
+	cols = make([][]string, guideCols)
 	c, n := 0, 0
 	for _, b := range all {
-		if n > 0 && n+len(b)/2 > total/3 && c < 2 {
+		if n > 0 && n+len(b)/2 > total/guideCols && c < guideCols-1 {
 			c, n = c+1, 0
 		}
 		cols[c] = append(cols[c], b...)
@@ -231,7 +234,7 @@ func (g *Game) guideLayout() (x, y, w, h float64, cols [][]string) {
 	}
 	colW += 16 * dpi // il pallino davanti alle voci
 	gap := 24 * dpi
-	w = 3*colW + 2*gap + 48*dpi
+	w = guideCols*colW + (guideCols-1)*gap + 48*dpi
 	h = float64(rows)*lh + 90*dpi
 	_, l, r := g.world.floor(g.pet.X)
 	x = clamp((l+r)/2-w/2, 4, g.world.W-w-4)
@@ -259,7 +262,7 @@ func (g *Game) drawGuide(dst *ebiten.Image) {
 	g.uiText(dst, appName+": tutto quello che sa fare", x+24*dpi, y+16*dpi, 17, orange)
 	g.uiText(dst, "clic per chiudere", x+w-130*dpi, y+22*dpi, 11, color.RGBA{0x9A, 0xA0, 0xA6, 0xff})
 	lh := 11 * 1.35 * dpi
-	colW := (w - 48*dpi - 48*dpi) / 3
+	colW := (w - 48*dpi - (guideCols-1)*24*dpi) / guideCols
 	for i, col := range cols {
 		cx := x + 24*dpi + float64(i)*(colW+24*dpi)
 		for j, l := range col {

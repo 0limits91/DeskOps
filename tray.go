@@ -49,6 +49,8 @@ type settings struct {
 	GLURL   string `json:"gitlabURL,omitempty"`
 	GLToken string `json:"gitlabToken,omitempty"`
 	Reviews bool   `json:"reviews"`
+	// calendario: file .ics o suo indirizzo (vuoto: niente)
+	Calendar string `json:"calendar,omitempty"`
 	// cartella git di cui commentare i commit
 	GitDir string `json:"gitDir,omitempty"`
 	// chat con Claude: va attivata; chiave facoltativa (altrimenti ANTHROPIC_API_KEY o "ant auth login")

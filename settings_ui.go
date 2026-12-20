@@ -48,7 +48,8 @@ type form struct {
 	chat             bool // casella per parlare con lui (usa memoText)
 	ci, git, key     string
 	ght, glu, glt    string // token GitHub, server e token GitLab
-	welcome          bool   // primo avvio: solo le domande essenziali
+	cal              string
+	welcome          bool // primo avvio: solo le domande essenziali
 	memoText, memoAt string
 	cols             [3][]formRow
 	focus            *string
@@ -109,7 +110,7 @@ const (
 func newForm(s settings) *form {
 	f := &form{title: "Impostazioni", s: s, city: s.City, svc: strings.Join(s.Services, ", "),
 		bd: birthdayText(s.Birthday), name: s.Name, repo: s.UpdateRepo, you: s.UserName, ci: s.CIRepo, git: s.GitDir, key: s.AIKey,
-		ght: s.GHToken, glu: s.GLURL, glt: s.GLToken}
+		ght: s.GHToken, glu: s.GLURL, glt: s.GLToken, cal: s.Calendar}
 	l := &f.s.Look
 	f.cols[0] = []formRow{
 		{label: "Personaggio", kind: rowHead},
@@ -143,6 +144,8 @@ func newForm(s settings) *form {
 			help: "Indirizzi web separati da virgola, controllati ogni minuto: se uno non risponde, il rack diventa rosso."},
 		{label: "Aggiornamenti da", kind: rowText, txt: &f.repo,
 			help: "Repository GitHub (proprietario/nome) da cui proporti le versioni nuove. Vuoto: nessun controllo."},
+		{label: "Calendario", kind: rowText, txt: &f.cal,
+			help: "Un file .ics o il suo indirizzo (il link privato iCal di Outlook o Google): 5 minuti prima di una riunione ti avvisa, poi si mette le cuffie e sta zitto."},
 		{label: "Privacy e disturbo", kind: rowHead},
 	}
 	fl := f.s.flags()
@@ -243,6 +246,7 @@ func (f *form) result() (settings, string) {
 	}
 	s.CIRepo = strings.Join(repos, ", ")
 	s.GitDir = strings.Trim(strings.TrimSpace(f.git), "\"")
+	s.Calendar = strings.Trim(strings.TrimSpace(f.cal), "\"")
 	s.AIKey = strings.TrimSpace(f.key)
 	if s.UpdateRepo != "" && strings.Count(s.UpdateRepo, "/") != 1 {
 		return s, "Aggiornamenti: scrivi proprietario/nome del repository GitHub."
@@ -348,6 +352,7 @@ func (g *Game) applySettings(s settings) {
 	updateRepo.Store(s.UpdateRepo)
 	forge.Store(s.forgeCfg())
 	gitDir.Store(s.GitDir)
+	calSource.Store(s.Calendar)
 	for name, on := range map[string]bool{"hack": s.Hack, "sound": s.Sound, "cat": s.Cat, "push": s.Push, "presence": s.JigglePresence} {
 		syncTray(name, on)
 	}

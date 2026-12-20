@@ -135,7 +135,7 @@ func TestPostItDagliAppunti(t *testing.T) {
 func TestGuidaStaNelloSchermo(t *testing.T) {
 	g := &Game{pet: NewPet(900, 1), world: World{W: 1920, Floor: 1040, S: zoom}, h: 1080}
 	_, y, w, h, cols := g.guideLayout()
-	if y < 0 || y+h > 1080 || w > 1920 || len(cols) != 3 {
+	if y < 0 || y+h > 1080 || w > 1920 || len(cols) != guideCols {
 		t.Fatalf("la guida esce dallo schermo: y=%v h=%v w=%v colonne=%d", y, h, w, len(cols))
 	}
 }
