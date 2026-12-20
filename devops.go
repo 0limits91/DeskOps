@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -123,8 +124,8 @@ type chatter struct {
 
 var chat chatter
 
-// askAI manda il tuo messaggio a Claude e risponde con "chat:<testo>" o "chatfail:<motivo>".
-// false se sta già aspettando una risposta.
+// askAI manda il tuo messaggio a Claude e risponde con "chat:<testo>" o "chatfail:<motivo>"; le azioni che
+// Claude sceglie arrivano prima, come comandi normali. false se sta già aspettando una risposta.
 func askAI(key, system, text string, cmds chan<- string) bool {
 	chat.mu.Lock()
 	if chat.busy {
@@ -132,14 +133,22 @@ func askAI(key, system, text string, cmds chan<- string) bool {
 		return false
 	}
 	chat.busy = true
-	hist := append(chat.hist, anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(text)))
+	hist := append(slices.Clip(chat.hist), anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(text)))
 	chat.mu.Unlock()
 	go func() {
-		reply, msg, err := callClaude(key, system, hist)
+		reply, err := callClaude(key, system, hist, func(name string, in []byte) (string, bool) {
+			cmd, res, bad := chatAct(name, in, time.Now())
+			if cmd != "" {
+				cmds <- cmd
+			}
+			return res, bad
+		})
 		chat.mu.Lock()
 		chat.busy = false
 		if err == nil {
-			chat.hist = append(hist, msg)
+			// la storia tiene solo i testi: niente pensieri né strumenti da rimandare, così si può accorciare
+			chat.hist = append(hist, anthropic.BetaMessageParam{OfAssistant: &anthropic.BetaAssistantMessageParam{
+				Content: []anthropic.BetaContentBlockParamUnion{anthropic.NewBetaTextBlock(reply)}}})
 			if n := len(chat.hist); n > 12 { // tiene le ultime 6 battute: domanda e risposta insieme
 				chat.hist = chat.hist[n-12:]
 			}
@@ -154,45 +163,181 @@ func askAI(key, system, text string, cmds chan<- string) bool {
 	return true
 }
 
-func callClaude(key, system string, hist []anthropic.BetaMessageParam) (string, anthropic.BetaMessageParam, error) {
+func tool(name, desc string, props map[string]any) anthropic.BetaToolUnionParam {
+	req := make([]string, 0, len(props))
+	for k := range props {
+		req = append(req, k)
+	}
+	slices.Sort(req)
+	return anthropic.BetaToolUnionParam{OfTool: &anthropic.BetaToolParam{Name: name, Description: anthropic.String(desc),
+		Strict: anthropic.Bool(true), InputSchema: anthropic.BetaToolInputSchemaParam{Properties: props, Required: req,
+			ExtraFields: map[string]any{"additionalProperties": false}}}}
+}
+
+var chatActions = []string{"deploy", "server", "caffe", "pisolino", "container", "vola", "hackera", "battuta", "incidente"}
+
+// chatTools: cosa può fare quando glielo chiedi in chat. Solo comandi che esistono già nel menu.
+var chatTools = func() []anthropic.BetaToolUnionParam {
+	keys := make([]string, len(flagInfo))
+	for i, f := range flagInfo {
+		keys[i] = f.key
+	}
+	str := map[string]any{"type": "string"}
+	return []anthropic.BetaToolUnionParam{
+		tool("azione", "Fa una cosa sul desktop: deploy, controlla i server, pausa caffè, pisolino, porta un container, vola sulla finestra attiva, la hackera per finta, racconta una battuta, simula un incidente.",
+			map[string]any{"nome": map[string]any{"type": "string", "enum": chatActions}}),
+		tool("timer", "Avvia un timer: allo scadere chiama l'utente.",
+			map[string]any{"minuti": map[string]any{"type": "integer", "description": "da 1 a 240"}}),
+		tool("promemoria", "Crea un promemoria post-it.",
+			map[string]any{"testo": str, "quando": map[string]any{"type": "string", "description": "un orario come 15:30, oppure +10 per tra 10 minuti"}}),
+		tool("pomodoro", "Avvia o ferma il pomodoro.", map[string]any{"acceso": map[string]any{"type": "boolean"}}),
+		tool("interruttore", "Accende o spegne un'opzione: quiet (silenzioso), visits (visite dei colleghi), incidents (incidenti a sorpresa), readwin (legge le finestre), roam (segue quello che fai), mic (sente le riunioni), photos (foto ricordo).",
+			map[string]any{"nome": map[string]any{"type": "string", "enum": keys}, "acceso": map[string]any{"type": "boolean"}}),
+	}
+}()
+
+// chatAct traduce uno strumento chiamato da Claude nel comando per il gioco e nel risultato da rimandargli.
+func chatAct(name string, raw []byte, now time.Time) (cmd, res string, bad bool) {
+	var in struct {
+		Nome, Testo, Quando string
+		Minuti              int
+		Acceso              bool
+	}
+	if json.Unmarshal(raw, &in) != nil {
+		return "", "input non valido", true
+	}
+	switch name {
+	case "azione":
+		if !slices.Contains(chatActions, in.Nome) {
+			return "", "azione sconosciuta", true
+		}
+		return "ai:act " + in.Nome, "fatto, se non era impegnato", false
+	case "timer":
+		if in.Minuti < 1 || in.Minuti > 240 {
+			return "", "minuti da 1 a 240", true
+		}
+		return fmt.Sprintf("ai:timer %d", in.Minuti), "timer avviato", false
+	case "promemoria":
+		at, ok := parseMemoTime(in.Quando, now)
+		txt := strings.Join(strings.Fields(in.Testo), " ")
+		if !ok || txt == "" {
+			return "", "serve un testo e un orario (15:30) o dei minuti (+10)", true
+		}
+		return fmt.Sprintf("ai:memo\n%d\n%s", at.Unix(), txt), "promemoria per le " + at.Format("15:04"), false
+	case "pomodoro":
+		return map[bool]string{true: "pomo-on", false: "pomo-off"}[in.Acceso], "fatto", false
+	case "interruttore":
+		var s settings
+		if s.flags()[in.Nome] == nil {
+			return "", "opzione sconosciuta", true
+		}
+		return in.Nome + map[bool]string{true: "-on", false: "-off"}[in.Acceso], "fatto", false
+	}
+	return "", "strumento sconosciuto", true
+}
+
+func callClaude(key, system string, hist []anthropic.BetaMessageParam, act func(string, []byte) (string, bool)) (string, error) {
 	var opts []option.RequestOption
 	if key != "" {
 		opts = append(opts, option.WithAPIKey(key))
 	} // altrimenti ANTHROPIC_API_KEY o il login di "ant auth login"
 	client := anthropic.NewClient(opts...)
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
-	resp, err := client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
-		Model:        "claude-opus-5-5",
-		MaxTokens:    2000,
-		System:       []anthropic.BetaTextBlockParam{{Text: system}},
-		Messages:     hist,
-		OutputConfig: anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffortLow},
-		Betas:        []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01},
-		Fallbacks:    anthropic.BetaFallbacksParamOfDefault(),
-	})
-	if err != nil {
-		var apierr *anthropic.Error
-		if errors.As(err, &apierr) {
-			switch apierr.StatusCode {
-			case 401:
-				return "", anthropic.BetaMessageParam{}, fmt.Errorf("chiave non valida")
-			case 429:
-				return "", anthropic.BetaMessageParam{}, fmt.Errorf("troppe richieste, riprova tra poco")
+	msgs := slices.Clone(hist)
+	var said []string
+	for range 4 { // al massimo qualche giro di strumenti per messaggio
+		resp, err := client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
+			Model:        "claude-opus-5-5",
+			MaxTokens:    2000,
+			System:       []anthropic.BetaTextBlockParam{{Text: system}},
+			Messages:     msgs,
+			Tools:        chatTools,
+			OutputConfig: anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffortLow},
+			Betas:        []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01},
+			Fallbacks:    anthropic.BetaFallbacksParamOfDefault(),
+		})
+		if err != nil {
+			var apierr *anthropic.Error
+			if errors.As(err, &apierr) {
+				switch apierr.StatusCode {
+				case 401:
+					return "", fmt.Errorf("chiave non valida")
+				case 429:
+					return "", fmt.Errorf("troppe richieste, riprova tra poco")
+				}
+			}
+			return "", fmt.Errorf("nessuna risposta (rete o credito?)")
+		}
+		if resp.StopReason == anthropic.BetaStopReasonRefusal {
+			return "Preferisco non rispondere a questa.", nil
+		}
+		var results []anthropic.BetaContentBlockParamUnion
+		for _, b := range resp.Content {
+			switch v := b.AsAny().(type) {
+			case anthropic.BetaTextBlock:
+				said = append(said, v.Text)
+			case anthropic.BetaToolUseBlock:
+				in, _ := json.Marshal(v.Input)
+				res, bad := act(v.Name, in)
+				results = append(results, anthropic.NewBetaToolResultBlock(v.ID, res, bad))
 			}
 		}
-		return "", anthropic.BetaMessageParam{}, fmt.Errorf("nessuna risposta (rete o credito?)")
-	}
-	if resp.StopReason == anthropic.BetaStopReasonRefusal {
-		return "Preferisco non rispondere a questa.", resp.ToParam(), nil
-	}
-	var out []string
-	for _, b := range resp.Content {
-		if t, ok := b.AsAny().(anthropic.BetaTextBlock); ok {
-			out = append(out, t.Text)
+		if resp.StopReason != anthropic.BetaStopReasonToolUse || len(results) == 0 {
+			break
 		}
+		msgs = append(msgs, resp.ToParam(), anthropic.NewBetaUserMessage(results...))
 	}
-	return strings.TrimSpace(strings.Join(out, " ")), resp.ToParam(), nil
+	reply := strings.TrimSpace(strings.Join(said, " "))
+	if reply == "" {
+		reply = "Fatto!"
+	}
+	return reply, nil
+}
+
+// aiCmd esegue sul gioco quello che Claude ha chiesto in chat ("act nome", "timer N", "memo\nunix\ntesto").
+func (g *Game) aiCmd(c string) {
+	p, w := g.pet, &g.world
+	verb, arg, _ := strings.Cut(c, " ")
+	switch {
+	case verb == "timer":
+		var m int
+		fmt.Sscan(arg, &m)
+		g.timerEnd = time.Now().Add(time.Duration(m) * time.Minute)
+	case strings.HasPrefix(c, "memo\n"):
+		f := strings.SplitN(c, "\n", 3)
+		var at int64
+		if len(f) == 3 {
+			fmt.Sscan(f[1], &at)
+			g.addMemo(memo{time.Unix(at, 0), f[2]})
+		}
+	case verb == "act":
+		ok := false
+		switch arg {
+		case "deploy":
+			ok = p.StartAct(actLaptop, 720)
+		case "server":
+			ok = p.StartAct(actServer, 500)
+		case "caffe":
+			ok = p.StartAct(actCoffee, 400)
+		case "pisolino":
+			ok = p.StartAct(actSleep, 900)
+		case "container":
+			if ok = p.Free(); ok {
+				p.walk()
+				p.Carry = true
+			}
+		case "vola":
+			ok = p.Free() && p.RocketTo(w, g.appFg)
+		case "hackera":
+			ok = p.StartHack(g.appFg, w)
+		case "battuta":
+			ok = true // la battuta la scrive Claude nella risposta
+		case "incidente":
+			ok = g.startIncident()
+		}
+		g.busy(ok)
+	}
 }
 
 // chatSystem: chi è e cosa sa di oggi, per rispondere nel personaggio.
@@ -212,6 +357,7 @@ func (g *Game) chatSystem(now time.Time) string {
 	}
 	return fmt.Sprintf(`Sei %s, un piccolo programmatore DevOps animato che vive sul desktop Windows dell'utente: cammini sulle finestre, bevi caffè, fai deploy e hai un gatto in ufficio.
 Rispondi sempre in italiano, nel personaggio, con al massimo due frasi brevi, tono simpatico da collega. Niente markdown, niente emoji, niente elenchi.
+Se l'utente ti chiede di fare qualcosa (timer, promemoria, pomodoro, un'azione, spegnere o accendere un'opzione) usa lo strumento adatto; se non lo chiede, non usarli.
 Contesto: sono le %s di %s; sei %s. Oggi l'utente ha lavorato %d minuti, hai bevuto %d caffè e ricevuto %d visite. Nome dell'utente: %s.`,
 		name, now.Format("15:04"), giorni[now.Weekday()], mood, t.Seconds/60, t.Coffees, t.Visits, you)
 }

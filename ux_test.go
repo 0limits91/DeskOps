@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -163,5 +164,32 @@ func TestInterruttoriPrivacy(t *testing.T) {
 	}
 	if n < 30 {
 		t.Fatalf("solo %d righe nelle impostazioni", n)
+	}
+}
+
+func TestChatConAzioni(t *testing.T) {
+	now := time.Date(2026, 12, 15, 10, 0, 0, 0, time.Local)
+	for _, c := range []struct{ tool, in, cmd string }{
+		{"timer", `{"minuti":10}`, "ai:timer 10"},
+		{"azione", `{"nome":"caffe"}`, "ai:act caffe"},
+		{"pomodoro", `{"acceso":true}`, "pomo-on"},
+		{"interruttore", `{"nome":"quiet","acceso":true}`, "quiet-on"},
+		{"promemoria", `{"testo":"Deploy  in prod","quando":"+30"}`, "ai:memo\n" + strconv.FormatInt(now.Add(30*time.Minute).Unix(), 10) + "\nDeploy in prod"},
+	} {
+		if cmd, _, bad := chatAct(c.tool, []byte(c.in), now); bad || cmd != c.cmd {
+			t.Fatalf("%s: %q %v", c.tool, cmd, bad)
+		}
+	}
+	for _, c := range [][2]string{{"timer", `{"minuti":0}`}, {"azione", `{"nome":"rm -rf"}`}, {"interruttore", `{"nome":"hack","acceso":true}`},
+		{"promemoria", `{"testo":"x","quando":"domani"}`}, {"shell", `{}`}} {
+		if cmd, _, bad := chatAct(c[0], []byte(c[1]), now); !bad || cmd != "" {
+			t.Fatalf("%v doveva essere rifiutato", c)
+		}
+	}
+	g := &Game{world: World{W: 1920, Floor: 1040, S: zoom}, h: 1080, pet: NewPet(900, 1), st: &stats{}, cool: map[string]int{}, set: defaultSettings()}
+	g.command("ai:timer 10")
+	g.command("ai:memo\n" + strconv.FormatInt(now.Add(time.Hour).Unix(), 10) + "\nDeploy")
+	if g.timerEnd.IsZero() || len(g.set.Memos) != 1 || g.set.Memos[0].Text != "Deploy" {
+		t.Fatal("i comandi della chat non arrivano al gioco")
 	}
 }

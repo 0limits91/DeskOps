@@ -232,6 +232,7 @@ func (g *Game) command(c string) bool {
 	if name, on, ok := strings.Cut(c, "-o"); ok && (on == "n" || on == "ff") {
 		if b := g.set.flags()[name]; b != nil { // interruttore di Privacy e disturbo dalla barra
 			*b = on == "n"
+			syncTray(name, *b) // può arrivare anche dalla chat
 			g.set.save()
 			g.syncFlags()
 			return false
@@ -315,6 +316,9 @@ func (g *Game) command(c string) bool {
 		case strings.HasPrefix(c, "chat:"):
 			g.lastPoke = g.tick
 			g.say(g.pet, c[5:], 60*20)
+		case strings.HasPrefix(c, "ai:"):
+			g.lastPoke = g.tick
+			g.aiCmd(c[3:])
 		case strings.HasPrefix(c, "chatfail:"):
 			g.lastPoke = g.tick
 			g.say(g.pet, "Non riesco a pensare: "+c[9:]+".", 240)

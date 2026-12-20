@@ -164,7 +164,7 @@ var guideSections = []struct {
 		"   in pausa consigli (acqua, schiena) e stretching",
 		"CI di GitHub: esulta o spegne l'incendio",
 		"Commit nella tua cartella git: li commenta",
-		"Parla con lui: chat con Claude (facoltativa)",
+		"Parla con lui (Claude): chiedigli timer e azioni",
 		"Timer 5, 10, 15 minuti (menu → Tempo)",
 		"Promemoria: un post-it all'ora che scegli",
 		"   (menu o barra di sistema), cancellabili uno a uno",
