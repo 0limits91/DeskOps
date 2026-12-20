@@ -183,7 +183,7 @@ func startTray(icon []byte, st settings, cmds chan<- string) {
 			for _, f := range flagInfo {
 				checks[f.key] = mPriv.AddSubMenuItemCheckbox(T(f.label), T(f.help), *fl[f.key])
 			}
-			mJig := systray.AddMenuItem(T("Tieni sveglio il PC"), T("MouseJiggler"))
+			mJig := systray.AddMenuItem(T("Tieni sveglio il PC"), "MouseJiggler")
 			jigKeys := []string{"off", "always", "60", "120", "240", "18h"}
 			jigLabels := []string{"Spento", "Sempre", "Per 1 ora", "Per 2 ore", "Per 4 ore", "Fino alle 18"}
 			jig := map[string]*systray.MenuItem{}

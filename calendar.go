@@ -155,8 +155,13 @@ func expand(ev calEvent, rule string, ex map[int64]bool, from, to time.Time) []c
 	dur := ev.End.Sub(ev.Start)
 	var out []calEvent
 	n := 0
-	// giorno per giorno dalla prima volta: i giorni di BYDAY valgono nelle settimane "buone" dell'intervallo
-	for d := 0; d < 3*366; d++ {
+	// giorno per giorno dalla prima volta: i giorni di BYDAY valgono nelle settimane "buone" dell'intervallo.
+	// Senza COUNT si salta avanti fino a una settimana prima di from, restando allineati al passo.
+	d0 := 0
+	if count == 0 {
+		d0 = max(0, int(from.Sub(ev.Start).Hours()/24)-7) / step * step
+	}
+	for d := d0; d < d0+3*366; d++ {
 		s := ev.Start.AddDate(0, 0, d)
 		if s.After(to) || !until.IsZero() && s.After(until) || count > 0 && n >= count {
 			break
@@ -208,7 +213,7 @@ func readCalendar(src string, cl *http.Client) (io.ReadCloser, error) {
 func startCalendar(cmds chan<- string) {
 	go func() {
 		cl := &http.Client{Timeout: 30 * time.Second}
-		last, lastAt := "", time.Time{}
+		last, lastAt, warned := "", time.Time{}, ""
 		for ; ; time.Sleep(15 * time.Second) {
 			src, _ := calSource.Load().(string)
 			if src == last && time.Since(lastAt) < 10*time.Minute {
@@ -221,6 +226,10 @@ func startCalendar(cmds chan<- string) {
 			}
 			rc, err := readCalendar(src, cl)
 			if err != nil {
+				if warned != src { // un avviso per indirizzo, non uno ogni 10 minuti
+					warned = src
+					cmds <- "warn:" + T("Non riesco a leggere il calendario: controlla il file o il link .ics.")
+				}
 				continue
 			}
 			now := time.Now()

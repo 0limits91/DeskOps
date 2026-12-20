@@ -248,7 +248,9 @@ La guida completa è dentro l'app: barra di sistema → **Guida alle funzionalit
 - **Meteo:** solo se scrivi una città nelle impostazioni. Il nome della città va a
   [Open-Meteo](https://open-meteo.com/) per trovarne le coordinate, poi si chiede il meteo di quelle coordinate.
 - **Servizi:** controlla solo gli indirizzi che scrivi tu.
-- **CI e review:** solo se scrivi dei repository; ogni 2 minuti chiede a GitHub o al tuo GitLab le ultime pipeline.
+- **CI e review:** solo se scrivi dei repository; ogni 2 minuti chiede a GitHub o al tuo GitLab le ultime pipeline
+  (senza token GitHub rallenta, per restare nel limite di 60 richieste l'ora; se un repository o un token non
+  vanno te lo dice).
   I token sono facoltativi, restano in chiaro in `deskops.json` e vanno solo al loro server.
 - **Calendario:** solo se indichi un file o un link `.ics`; titoli e orari restano sul PC.
 - **Chat con l'IA:** spenta di default. Se la accendi, quello che gli scrivi (con nome, ora e un riassunto della

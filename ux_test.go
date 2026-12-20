@@ -9,7 +9,7 @@ import (
 
 func TestCompleannoAllItaliana(t *testing.T) {
 	for in, want := range map[string]string{"21/03": "03-21", "1-3": "03-01", "21.03": "03-21", "21 marzo": "03-21",
-		"5 dic": "12-05", "29/02": "02-29", "": ""} {
+		"5 dic": "12-05", "29/02": "02-29", "21 March": "03-21", "4 dec": "12-04", "": ""} {
 		if got, ok := parseBirthday(in); !ok || got != want {
 			t.Fatalf("%q: %q %v, volevo %q", in, got, ok, want)
 		}

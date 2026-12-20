@@ -81,7 +81,8 @@ func parseBirthday(v string) (string, bool) {
 	if err != nil {
 		m = 0
 		for i, n := range mesi {
-			if len(f[1]) >= 3 && strings.HasPrefix(n, f[1]) {
+			en := strings.ToLower(time.Month(i + 1).String())
+			if len(f[1]) >= 3 && (strings.HasPrefix(n, f[1]) || strings.HasPrefix(en, f[1])) {
 				m = i + 1
 			}
 		}
@@ -104,7 +105,6 @@ func birthdayText(s string) string {
 const (
 	helpLook      = "Clic sulle frecce o rotella del mouse: lo vedi subito addosso a lui."
 	helpCity      = "Per il meteo (ombrello, impermeabile, neve). Il nome viene inviato a open-meteo.com per trovarla; vuoto: niente meteo."
-	helpOnOff     = "Clic per accendere o spegnere."
 	helpOnOffLook = "Clic per accendere o spegnere. Lo vedi subito addosso a lui."
 )
 
@@ -238,7 +238,7 @@ func (f *form) result() (settings, string) {
 	if s.City == "" && f.s.City != "" { // città tolta: niente più meteo
 		s.Lat, s.Lon = nil, nil
 	}
-	s.Services = strings.FieldsFunc(f.svc, func(r rune) bool { return r == ',' || r == ';' || r == ' ' })
+	s.Services = splitList(f.svc)
 	s.UpdateRepo = strings.Trim(strings.TrimSpace(f.repo), "/")
 	s.GHToken, s.GLToken = strings.TrimSpace(f.ght), strings.TrimSpace(f.glt)
 	s.GLURL = strings.TrimRight(strings.TrimSpace(f.glu), "/")

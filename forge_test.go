@@ -12,7 +12,7 @@ func TestRiconosceRepository(t *testing.T) {
 		"me/app":                                  "github me/app",
 		"https://github.com/me/app.git":           "github me/app",
 		"gitlab:grp/sub/proj":                     "gitlab grp/sub/proj",
-		"https://gitlab.com/grp/proj/-/pipelines": "gitlab grp/proj",
+		"https://gitlab.com/grp/proj/-/pipelines": " ", // c'è un server aziendale: gitlab.com non si raggiunge
 		"https://git.azienda.it/team/api":         "gitlab team/api",
 		"solo-nome":                               " ",
 		"a/b/c":                                   " ",
@@ -23,6 +23,9 @@ func TestRiconosceRepository(t *testing.T) {
 		if k+" "+p != want {
 			t.Fatalf("%q: %q %q, volevo %q", in, k, p, want)
 		}
+	}
+	if k, p := parseRepo("https://gitlab.com/grp/proj/-/pipelines", ""); k+" "+p != "gitlab grp/proj" {
+		t.Fatalf("gitlab.com senza server aziendale: %q %q", k, p)
 	}
 }
 
@@ -47,8 +50,12 @@ func TestPipelineGitLabEReview(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := &forgeCfg{GLURL: srv.URL, GLToken: "glpat-x", Reviews: true}
-	runs, ok := pipelines(srv.Client(), c, "gitlab", "grp/api")
+	runs, st := pipelines(srv.Client(), c, "gitlab", "grp/api")
 	run, found := newestFinished(runs, 0)
+	if _, st404 := pipelines(srv.Client(), c, "gitlab", "grp/nope"); st404 != 404 {
+		t.Fatalf("un progetto che non esiste deve dare 404, non %d", st404)
+	}
+	ok := st == 200
 	if !ok || !found || run.ID != 8 || run.Conclusion != "failure" || run.Branch != "dev" || token != "glpat-x" {
 		t.Fatalf("%v %+v %q", ok, run, token)
 	}

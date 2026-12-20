@@ -103,7 +103,7 @@ func (st *stats) weekSummary(now time.Time) string {
 		t += Tf("\nBuild: %d verdi, %d rosse", tot.Green, tot.Red)
 	}
 	if tm, err := time.Parse("2006-01-02", bestDay); err == nil && days > 1 {
-		t += Tf("\nGiorno più lungo: %s (%s)", weekdayShort[tm.Weekday()], hm(best))
+		t += Tf("\nGiorno più lungo: %s (%s)", T(weekdayShort[tm.Weekday()]), hm(best))
 	}
 	return t + Tf("\nCaffè: %d. Buon fine settimana!", tot.Coffees)
 }

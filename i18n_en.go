@@ -428,8 +428,7 @@ var en = map[string]string{
 	// impostazioni
 	"Clic sulle frecce o rotella del mouse: lo vedi subito addosso a lui.":                                                   "Click the arrows or use the mouse wheel: you see it on him right away.",
 	"Per il meteo (ombrello, impermeabile, neve). Il nome viene inviato a open-meteo.com per trovarla; vuoto: niente meteo.": "For the weather (umbrella, raincoat, snow). The name is sent to open-meteo.com to find it; empty: no weather.",
-	"Clic per accendere o spegnere.":                               "Click to turn on or off.",
-	"Clic per accendere o spegnere. Lo vedi subito addosso a lui.": "Click to turn on or off. You see it on him right away.",
+	"Clic per accendere o spegnere. Lo vedi subito addosso a lui.":                                                           "Click to turn on or off. You see it on him right away.",
 	"Personaggio":                   "Character",
 	"Nome":                          "Name",
 	"Come si chiama il tuo DevOps.": "Your DevOps's name.",
@@ -671,6 +670,8 @@ var en = map[string]string{
 	"Foto ricordo! Cheese!": "Souvenir photo! Cheese!",
 	"Mostra desktop":        "Show desktop",
 	// review, calendario, monitor, lingua
-	"Ti chiedono una review su %s: «%s»": "Review requested on %s: «%s»",
-	": tutto quello che sa fare":         ": everything he can do",
+	"Ti chiedono una review su %s: «%s»":                                                 "Review requested on %s: «%s»",
+	": tutto quello che sa fare":                                                         ": everything he can do",
+	"Non riesco a leggere il calendario: controlla il file o il link .ics.":              "I can't read the calendar: check the .ics file or link.",
+	"La CI di %s non risponde (errore %d): controlla il nome del repository o il token.": "CI for %s isn't answering (error %d): check the repository name or the token.",
 }

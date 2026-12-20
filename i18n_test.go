@@ -47,3 +47,21 @@ func TestGuidaInglese(t *testing.T) {
 		t.Fatalf("la guida inglese esce dallo schermo: %v %v %v", y, w, h)
 	}
 }
+
+// Ogni frase scritta direttamente in T, Tf, say o note deve avere la sua traduzione.
+func TestFrasiTradotte(t *testing.T) {
+	call := regexp.MustCompile(`(?:\bT|\bTf|\.say\([^,]+,|\.note\([^,]+,)\(?\s*"((?:[^"\\]|\\.)*)"`)
+	files, _ := filepath.Glob("*.go")
+	for _, f := range files {
+		if f == "i18n_en.go" || f == "snap.go" || strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, _ := os.ReadFile(f)
+		for _, m := range call.FindAllStringSubmatch(string(b), -1) {
+			s, err := strconv.Unquote(`"` + m[1] + `"`)
+			if err == nil && strings.TrimSpace(s) != "" && en[s] == "" {
+				t.Errorf("%s: manca la traduzione di %q", f, s)
+			}
+		}
+	}
+}

@@ -60,3 +60,13 @@ func TestRiepilogoSettimana(t *testing.T) {
 		t.Fatal("senza lavoro niente riepilogo")
 	}
 }
+
+func TestSerieVecchia(t *testing.T) {
+	ics := "BEGIN:VEVENT\nDTSTART:20220103T080000Z\nDTEND:20220103T083000Z\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO\nSUMMARY:Quindicinale\nEND:VEVENT\n"
+	from := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
+	evs := parseICS(strings.NewReader(ics), from, from.AddDate(0, 0, 14))
+	// 2022-01-03 + 260 settimane = 2026-12-28, fuori; 258 settimane = 2026-12-14, dentro
+	if len(evs) != 1 || evs[0].Start.Format("2006-01-02") != "2026-12-14" {
+		t.Fatalf("serie di 5 anni fa: %v", evs)
+	}
+}

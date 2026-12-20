@@ -43,7 +43,7 @@ func parseRepo(v, glHost string) (kind, p string) {
 		switch {
 		case u.Host == "github.com":
 			kind = "github"
-		case u.Host == "gitlab.com" || glHost != "" && u.Host == glHost:
+		case u.Host == glHost || u.Host == "gitlab.com" && glHost == "": // le API vanno a un solo server GitLab
 			kind = "gitlab"
 		default:
 			return "", ""
@@ -70,11 +70,12 @@ func glBase(c *forgeCfg) string {
 	return "https://gitlab.com"
 }
 
-// getJSON fa una GET con i token giusti e decodifica la risposta.
-func getJSON(cl *http.Client, c *forgeCfg, kind, u string, out any) bool {
+// getJSON fa una GET con i token giusti e decodifica la risposta. Dà 200 se è andata,
+// il codice HTTP se il server ha detto di no, 0 se la rete o il JSON non vanno.
+func getJSON(cl *http.Client, c *forgeCfg, kind, u string, out any) int {
 	req, err := http.NewRequest("GET", u, nil)
 	if err != nil {
-		return false
+		return 0
 	}
 	req.Header.Set("User-Agent", "deskops-ci")
 	if kind == "github" {
@@ -87,34 +88,40 @@ func getJSON(cl *http.Client, c *forgeCfg, kind, u string, out any) bool {
 	}
 	resp, err := cl.Do(req)
 	if err != nil {
-		return false
+		return 0
 	}
 	defer resp.Body.Close()
-	return resp.StatusCode == 200 && json.NewDecoder(resp.Body).Decode(out) == nil
+	if resp.StatusCode != 200 {
+		return resp.StatusCode
+	}
+	if json.NewDecoder(resp.Body).Decode(out) != nil {
+		return 0
+	}
+	return 200
 }
 
-// pipelines: le ultime esecuzioni di un repository, già nella forma di GitHub.
-func pipelines(cl *http.Client, c *forgeCfg, kind, p string) ([]ciRun, bool) {
+// pipelines: le ultime esecuzioni di un repository, già nella forma di GitHub, e il codice di getJSON.
+func pipelines(cl *http.Client, c *forgeCfg, kind, p string) ([]ciRun, int) {
 	short := path.Base(p)
 	if kind == "github" {
 		var r struct {
 			Runs []ciRun `json:"workflow_runs"`
 		}
-		if !getJSON(cl, c, kind, "https://api.github.com/repos/"+p+"/actions/runs?per_page=10", &r) {
-			return nil, false
+		if st := getJSON(cl, c, kind, "https://api.github.com/repos/"+p+"/actions/runs?per_page=10", &r); st != 200 {
+			return nil, st
 		}
 		for i := range r.Runs {
 			r.Runs[i].Name = short + " · " + r.Runs[i].Name
 		}
-		return r.Runs, true
+		return r.Runs, 200
 	}
 	var r []struct {
 		ID     int64  `json:"id"`
 		Status string `json:"status"`
 		Ref    string `json:"ref"`
 	}
-	if !getJSON(cl, c, kind, glBase(c)+"/api/v4/projects/"+url.PathEscape(p)+"/pipelines?per_page=10", &r) {
-		return nil, false
+	if st := getJSON(cl, c, kind, glBase(c)+"/api/v4/projects/"+url.PathEscape(p)+"/pipelines?per_page=10", &r); st != 200 {
+		return nil, st
 	}
 	runs := make([]ciRun, len(r))
 	for i, x := range r {
@@ -126,7 +133,7 @@ func pipelines(cl *http.Client, c *forgeCfg, kind, p string) ([]ciRun, bool) {
 			runs[i].Status, runs[i].Conclusion = "completed", "failure"
 		}
 	}
-	return runs, true
+	return runs, 200
 }
 
 // review: una pull request (o merge request) in cui ti chiedono la revisione.
@@ -145,7 +152,7 @@ func reviews(cl *http.Client, c *forgeCfg, glUser *int64) (out []review, ok bool
 				RepoURL string `json:"repository_url"`
 			} `json:"items"`
 		}
-		if getJSON(cl, c, "github", "https://api.github.com/search/issues?q="+url.QueryEscape("is:open is:pr review-requested:@me")+"&per_page=20", &r) {
+		if getJSON(cl, c, "github", "https://api.github.com/search/issues?q="+url.QueryEscape("is:open is:pr review-requested:@me")+"&per_page=20", &r) == 200 {
 			for _, x := range r.Items {
 				out = append(out, review{"gh" + strconv.FormatInt(x.ID, 10), x.Title, path.Base(x.RepoURL)})
 			}
@@ -158,7 +165,7 @@ func reviews(cl *http.Client, c *forgeCfg, glUser *int64) (out []review, ok bool
 			var me struct {
 				ID int64 `json:"id"`
 			}
-			if !getJSON(cl, c, "gitlab", glBase(c)+"/api/v4/user", &me) {
+			if getJSON(cl, c, "gitlab", glBase(c)+"/api/v4/user", &me) != 200 {
 				return out, false
 			}
 			*glUser = me.ID
@@ -170,7 +177,7 @@ func reviews(cl *http.Client, c *forgeCfg, glUser *int64) (out []review, ok bool
 				Full string `json:"full"`
 			} `json:"references"`
 		}
-		if getJSON(cl, c, "gitlab", fmt.Sprintf("%s/api/v4/merge_requests?state=opened&scope=all&reviewer_id=%d&per_page=20", glBase(c), *glUser), &r) {
+		if getJSON(cl, c, "gitlab", fmt.Sprintf("%s/api/v4/merge_requests?state=opened&scope=all&reviewer_id=%d&per_page=20", glBase(c), *glUser), &r) == 200 {
 			for _, x := range r {
 				repo, _, _ := strings.Cut(x.Ref.Full, "!")
 				out = append(out, review{"gl" + strconv.FormatInt(x.ID, 10), x.Title, path.Base(repo)})
@@ -203,18 +210,34 @@ func startCI(cmds chan<- string) {
 		var seenRev map[string]bool
 		var glUser int64
 		lastGL := ""
+		warned := map[string]bool{}
+		round := -1
 		for ; ; time.Sleep(2 * time.Minute) {
+			round++
 			c := forge.Load()
 			if c == nil {
 				continue
 			}
+			nGH := 0 // senza token GitHub dà 60 richieste l'ora: ogni repository GitHub una volta ogni nGH giri
+			for _, r := range c.Repos {
+				if k, _ := parseRepo(r, hostOf(c.GLURL)); k == "github" {
+					nGH++
+				}
+			}
 			for _, r := range c.Repos {
 				kind, p := parseRepo(r, hostOf(c.GLURL))
-				if kind == "" {
+				if kind == "" || kind == "github" && c.GHToken == "" && round%nGH != 0 {
 					continue
 				}
-				runs, ok := pipelines(cl, c, kind, p)
-				if !ok {
+				runs, st := pipelines(cl, c, kind, p)
+				if key := kind + ":" + p + c.GHToken + c.GLToken; st == 401 || st == 403 || st == 404 {
+					if !warned[key] {
+						warned[key] = true
+						cmds <- "warn:" + Tf("La CI di %s non risponde (errore %d): controlla il nome del repository o il token.", p, st)
+					}
+					continue
+				}
+				if st != 200 {
 					continue
 				}
 				last, known := seen[kind+":"+p]

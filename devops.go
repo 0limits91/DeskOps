@@ -170,12 +170,12 @@ func chatAct(name string, raw []byte, now time.Time) (cmd, res string, bad bool)
 		if !slices.Contains(chatActions, in.Nome) {
 			return "", "azione sconosciuta", true
 		}
-		return "ai:act " + in.Nome, "fatto, se non era impegnato", false
+		return "ai:act " + in.Nome, "richiesto: lo fa appena è libero, quindi non dire che l'ha già fatto", false
 	case "timer":
 		if in.Minuti < 1 || in.Minuti > 240 {
 			return "", "minuti da 1 a 240", true
 		}
-		return Tf("ai:timer %d", in.Minuti), "timer avviato", false
+		return fmt.Sprintf("ai:timer %d", in.Minuti), "timer avviato", false
 	case "promemoria":
 		at, ok := parseMemoTime(in.Quando, now)
 		txt := strings.Join(strings.Fields(in.Testo), " ")
